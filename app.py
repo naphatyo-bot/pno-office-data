@@ -314,11 +314,34 @@ def inject_styles(compact_table: bool) -> None:
                 padding-top: 4px;
                 overflow: visible !important;
             }}
-            .app-title {{
-                font-size: 1.42rem;
-                font-weight: 600;
-                color: #0f172a;
+            .admin-header-marker {{
+                display: none;
+            }}
+            div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
+                background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%);
+                border: 2px solid transparent;
+                border-radius: 18px;
+                padding: 12px 18px;
+                margin-bottom: 14px;
+                box-shadow:
+                    0 0 0 1.8px #93c5fd,
+                    0 0 0 3.6px #fda4af,
+                    0 6px 18px rgba(148, 163, 184, 0.14);
+            }}
+            .admin-title {{
+                font-size: 1.35rem;
+                font-weight: 700;
+                color: #1e3a8a;
                 letter-spacing: -0.01em;
+                margin: 0;
+                line-height: 1.25;
+            }}
+            .admin-filter-label {{
+                font-size: 0.78rem;
+                font-weight: 600;
+                color: #9f1239;
+                margin-bottom: 2px;
+                white-space: nowrap;
             }}
             .office-hero-box {{
                 display: inline-flex;
@@ -616,12 +639,25 @@ def main() -> None:
     df[code_col] = df[code_col].astype(str).str.strip()
 
     if role == "admin":
-        st.markdown(
-            '<div class="app-header"><span class="app-title">ข้อมูล ปณอ. แต่ละที่ทำการ</span></div>',
-            unsafe_allow_html=True,
-        )
         codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
-        selected_code = st.selectbox(f"กรองตาม {code_col} (เฉพาะ Admin)", codes)
+        with st.container():
+            st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
+            left_col, right_col = st.columns([1.6, 1], vertical_alignment="center")
+            with left_col:
+                st.markdown(
+                    '<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>',
+                    unsafe_allow_html=True,
+                )
+            with right_col:
+                st.markdown(
+                    f'<div class="admin-filter-label">กรองตาม {escape(code_col)}</div>',
+                    unsafe_allow_html=True,
+                )
+                selected_code = st.selectbox(
+                    f"กรองตาม {code_col}",
+                    codes,
+                    label_visibility="collapsed",
+                )
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
     else:
         found, matched_code, _ = match_office_in_lookup(lookup_df, user)
