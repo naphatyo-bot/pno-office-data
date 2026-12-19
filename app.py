@@ -268,34 +268,6 @@ def build_code_name_map(
     return code_to_name
 
 
-def match_province_login(
-    username: str, lookup_df: pd.DataFrame
-) -> tuple[bool, str, str]:
-    raw = str(username).strip()
-    if not raw:
-        return False, "", ""
-
-    # รองรับพิมพ์รหัส 2 ตัวหน้าตรงๆ เช่น "40"
-    if raw in PROVINCE_PREFIX_MAP:
-        return True, raw, PROVINCE_PREFIX_MAP[raw]
-
-    # รองรับพิมพ์ชื่อจังหวัดตรงๆ หรือมีคำว่า "จังหวัด" นำหน้า เช่น "ขอนแก่น" / "จังหวัดขอนแก่น"
-    cleaned_name = re.sub(r"^จังหวัด\s*", "", raw).strip()
-    if cleaned_name in PROVINCE_NAME_TO_PREFIX:
-        prefix = PROVINCE_NAME_TO_PREFIX[cleaned_name]
-        return True, prefix, cleaned_name
-
-    # รองรับรหัสศูนย์จังหวัด 5 หลักที่ลงท้ายด้วย 000 เช่น "40000" (เฉพาะถ้าไม่ตรงกับที่ทำการย่อยใน lookup)
-    if raw.isdigit() and len(raw) == 5 and raw.endswith("000"):
-        prefix = raw[:2]
-        if prefix in PROVINCE_PREFIX_MAP:
-            found_exact, _, _ = match_office_in_lookup(lookup_df, raw)
-            if not found_exact:
-                return True, prefix, PROVINCE_PREFIX_MAP[prefix]
-
-    return False, "", ""
-
-
 def match_office_in_lookup(
     lookup_df: pd.DataFrame, user_code: str
 ) -> tuple[bool, str, str]:
@@ -318,6 +290,48 @@ def match_office_in_lookup(
         return True, matched_code, office_name
 
     return False, target, ""
+
+
+def is_province_office_code(code: str, office_name: str = "") -> bool:
+    cleaned = str(code).strip()
+    if cleaned.isdigit() and len(cleaned) == 5 and cleaned.endswith("000"):
+        return cleaned[:2] in PROVINCE_PREFIX_MAP
+    name_clean = str(office_name).strip()
+    if name_clean and cleaned[:2] in PROVINCE_PREFIX_MAP:
+        prov_name = PROVINCE_PREFIX_MAP[cleaned[:2]]
+        if name_clean in (prov_name, f"จังหวัด{prov_name}", f"ปณจ.{prov_name}"):
+            return True
+    return False
+
+
+def match_province_login(
+    username: str, lookup_df: pd.DataFrame
+) -> tuple[bool, str, str, str]:
+    raw = str(username).strip()
+    if not raw:
+        return False, "", "", ""
+
+    # 1. พิมพ์รหัสจังหวัด 2 ตัวหน้าตรงๆ เช่น "40"
+    if raw in PROVINCE_PREFIX_MAP:
+        return True, raw, raw, PROVINCE_PREFIX_MAP[raw]
+
+    # 2. พิมพ์ชื่อจังหวัดตรงๆ เช่น "ขอนแก่น" หรือ "จังหวัดขอนแก่น"
+    cleaned_name = re.sub(r"^จังหวัด\s*", "", raw).strip()
+    if cleaned_name in PROVINCE_NAME_TO_PREFIX:
+        prefix = PROVINCE_NAME_TO_PREFIX[cleaned_name]
+        return True, prefix, prefix, cleaned_name
+
+    # 3. รหัสศูนย์จังหวัด 5 หลักลงท้าย 000 เช่น "40000"
+    if raw.isdigit() and len(raw) == 5 and raw.endswith("000"):
+        prefix = raw[:2]
+        if prefix in PROVINCE_PREFIX_MAP:
+            found_exact, matched_code, office_name = match_office_in_lookup(
+                lookup_df, raw
+            )
+            if not found_exact or is_province_office_code(matched_code, office_name):
+                return True, raw, prefix, PROVINCE_PREFIX_MAP[prefix]
+
+    return False, "", "", ""
 
 
 def get_office_name_from_lookup(
@@ -976,7 +990,9 @@ def render_dashboard_page(
     )
     st.markdown("</div></div>", unsafe_allow_html=True)
 
-    styled_table = _style_summary_table(summary_df, is_province_scope=not is_province_scope)
+    styled_table = _style_summary_table(
+        summary_df, is_province_scope=not is_province_scope
+    )
     st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
 
     if is_province_scope:
@@ -997,13 +1013,13 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         with st.container(border=True):
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="login-sub">จังหวัดใช้รหัส 2 ตัวหน้า/ชื่อจังหวัด หรือรหัสที่ทำการตามชีต และ Password 1234</div>',
+                '<div class="login-sub">จังหวัดใช้รหัสศูนย์จังหวัด (เช่น 40000) / ชื่อจังหวัด และที่ทำการใช้รหัสตามชีต · Password 1234</div>',
                 unsafe_allow_html=True,
             )
 
             with st.form("login_form"):
                 username = st.text_input(
-                    "Username", placeholder="เช่น 40, ขอนแก่น, 40000 หรือ 40110"
+                    "Username", placeholder="เช่น 40000, ขอนแก่น หรือ 40000105"
                 ).strip()
                 password = st.text_input("Password", type="password", placeholder="1234").strip()
                 submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
@@ -1046,11 +1062,13 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         )
         return
 
-    is_prov, prov_prefix, prov_name = match_province_login(username, lookup_df)
+    is_prov, matched_prov_code, prov_prefix, prov_name = match_province_login(
+        username, lookup_df
+    )
     if is_prov:
         st.session_state["auth"] = {
             "role": "province",
-            "user": f"{prov_prefix} ({prov_name})",
+            "user": matched_prov_code,
             "office_name": prov_name,
             "province_prefix": prov_prefix,
             "province_name": prov_name,
