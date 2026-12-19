@@ -297,54 +297,63 @@ def inject_styles(compact_table: bool) -> None:
                 font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important;
             }}
             .block-container {{
-                padding-top: 1.05rem !important;
-                padding-bottom: 1.2rem !important;
-                padding-left: 1.25rem !important;
-                padding-right: 1.25rem !important;
+                padding-top: 2.1rem !important;
+                padding-bottom: 1.4rem !important;
+                padding-left: 1.35rem !important;
+                padding-right: 1.35rem !important;
                 max-width: 100% !important;
             }}
             .app-header {{
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 12px;
-                margin-bottom: 12px;
+                gap: 10px;
+                margin-top: 2px;
+                margin-bottom: 14px;
             }}
             .app-title {{
-                font-size: 1.48rem !important;
-                font-weight: 600 !important;
+                font-size: 1.42rem;
+                font-weight: 600;
                 color: #0f172a;
-                margin: 0 !important;
                 letter-spacing: -0.01em;
             }}
             .office-hero-box {{
                 display: inline-flex;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: 12px;
-                padding: 8px 18px;
+                gap: 10px;
+                padding: 10px 18px;
                 border-radius: 16px;
-                background: linear-gradient(115deg, #dceeff 0%, #f5efff 50%, #ffe3e9 100%);
-                border: 1px solid rgba(225, 130, 155, 0.32);
+                background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
+                border: 1px solid rgba(219, 128, 155, 0.35);
                 box-shadow: 0 4px 14px rgba(148, 163, 184, 0.16);
             }}
+            .office-hero-prefix {{
+                font-size: 1.24rem;
+                font-weight: 600;
+                color: #0f172a;
+            }}
+            .office-hero-sep {{
+                font-size: 1.15rem;
+                font-weight: 500;
+                color: #64748b;
+            }}
             .office-hero-name {{
-                font-size: 1.28rem;
+                font-size: 1.32rem;
                 font-weight: 700;
+                color: #1e3a8a;
                 letter-spacing: -0.01em;
-                background: linear-gradient(90deg, #1e40af 0%, #9d174d 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
             }}
             .office-hero-code {{
                 display: inline-flex;
                 align-items: center;
-                padding: 3px 11px;
+                padding: 3px 12px;
                 border-radius: 999px;
-                font-size: 1.02rem;
+                font-size: 1.05rem;
                 font-weight: 700;
                 color: #9f1239;
-                background: rgba(255, 255, 255, 0.85);
-                border: 1px solid rgba(244, 114, 182, 0.45);
+                background: rgba(255, 255, 255, 0.92);
+                border: 1px solid rgba(244, 114, 182, 0.5);
             }}
             .kpi-card {{
                 background: #f8fafc;
@@ -641,7 +650,7 @@ def main() -> None:
 
     if role == "admin":
         st.markdown(
-            '<div class="app-header"><h1 class="app-title">ข้อมูล ปณอ. แต่ละที่ทำการ</h1></div>',
+            '<div class="app-header"><span class="app-title">ข้อมูล ปณอ. แต่ละที่ทำการ</span></div>',
             unsafe_allow_html=True,
         )
         top_left, top_right = st.columns([2, 3])
@@ -667,6 +676,7 @@ def main() -> None:
             auth.get("office_name", "")
         ).strip()
         name_html = (
+            f'<span class="office-hero-sep">·</span>'
             f'<span class="office-hero-name">{escape(office_name)}</span>'
             if office_name
             else ""
@@ -674,8 +684,11 @@ def main() -> None:
         code_html = f'<span class="office-hero-code">{escape(active_code)}</span>'
         st.markdown(
             f'<div class="app-header">'
-            f'<h1 class="app-title">ข้อมูล ปณอ.</h1>'
-            f'<div class="office-hero-box">{name_html}{code_html}</div>'
+            f'<div class="office-hero-box">'
+            f'<span class="office-hero-prefix">ข้อมูล ปณอ.</span>'
+            f'{name_html}'
+            f'{code_html}'
+            f'</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
