@@ -5,24 +5,19 @@ import streamlit as st
 
 SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
+ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
 st.set_page_config(page_title="ข้อมูล ปณอ. แต่ละที่ทำการ", layout="wide")
 
 
-def get_admin_credentials() -> tuple[str, str]:
+def get_admin_username() -> str:
     auth_cfg = st.secrets.get("auth", {})
-    admin_user = str(
+    return str(
         auth_cfg.get("admin_username")
         or st.secrets.get("admin_username")
         or "admin"
     ).strip()
-    admin_pass = str(
-        auth_cfg.get("admin_password")
-        or st.secrets.get("admin_password")
-        or "admin1234"
-    ).strip()
-    return admin_user, admin_pass
 
 
 def _make_unique_columns(raw_cols: list[str]) -> list[str]:
@@ -128,7 +123,6 @@ def filter_office_rows(df: pd.DataFrame, code_col: str, user_code: str) -> pd.Da
     if not exact.empty:
         return exact
 
-    # รองรับกรณีกรอกรหัสไปรษณีย์ 5 หลัก เช่น 40000 แล้วในชีตเป็นรหัสย่อยที่ขึ้นต้นด้วยรหัสนั้น
     if target.isdigit() and len(target) == 5:
         return df[series.str.startswith(target)]
 
@@ -183,18 +177,18 @@ def login_screen() -> None:
     if not submitted:
         return
 
-    admin_user, admin_pass = get_admin_credentials()
+    admin_user = get_admin_username()
 
     if not username or not password:
         st.error("กรุณากรอก Username และ Password")
         return
 
     if username.lower() == admin_user.lower():
-        if password == admin_pass:
+        if password == ADMIN_PASSWORD:
             st.session_state["auth"] = {"role": "admin", "user": admin_user}
             st.rerun()
         else:
-            st.error("รหัสผ่าน Admin ไม่ถูกต้อง")
+            st.error("รหัสผ่าน Admin ไม่ถูกต้อง (ต้องใช้ 1234)")
             return
 
     if password == OFFICE_PASSWORD:
@@ -219,7 +213,9 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown(f"**ผู้ใช้งาน:** `{user}`")
-        st.markdown(f"**สิทธิ์:** `{'Admin (ดูได้ทั้งหมด)' if role == 'admin' else 'ที่ทำการ (เฉพาะของตนเอง)'}`")
+        st.markdown(
+            f"**สิทธิ์:** `{'Admin (ดูได้ทั้งหมด)' if role == 'admin' else 'ที่ทำการ (เฉพาะของตนเอง)'}`"
+        )
 
         gid = DEFAULT_GID
         worksheet_name = ""
