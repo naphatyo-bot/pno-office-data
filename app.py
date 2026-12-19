@@ -1,3 +1,4 @@
+from html import escape
 from io import StringIO
 import re
 import pandas as pd
@@ -208,22 +209,12 @@ def inject_styles(compact_table: bool) -> None:
                 padding-right: 1.25rem !important;
                 max-width: 100% !important;
             }}
-            .pastel-grid {{
-                display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                gap: 12px;
-                margin: 8px 0 14px 0;
-            }}
-            @media (max-width: 900px) {{
-                .pastel-grid {{
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
-                }}
-            }}
             .pastel-card {{
                 border-radius: 14px;
                 padding: 14px 16px;
                 border: 1px solid rgba(15, 23, 42, 0.06);
                 box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+                margin-bottom: 10px;
             }}
             .pastel-blue {{
                 background: linear-gradient(135deg, #e8f3ff 0%, #f4f9ff 100%);
@@ -287,16 +278,8 @@ def inject_styles(compact_table: bool) -> None:
 
 def render_summary_cards(df: pd.DataFrame) -> None:
     specs = [
-        (
-            "ค่าบำเหน็จ",
-            ["ค่าบำเหน็จ", "บำเหน็จ"],
-            "pastel-blue",
-        ),
-        (
-            "ค่าตอบแทนพิเศษ",
-            ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"],
-            "pastel-mint",
-        ),
+        ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue"),
+        ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint"),
         (
             "ค่าขนส่งถุง(รถยนต์)",
             ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ขนส่งถุงรถยนต์"],
@@ -315,23 +298,21 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         ),
     ]
 
-    cards_html = ['<div class="pastel-grid">']
-    for label, keywords, theme in specs:
+    cols = st.columns(4)
+    for col_ui, (label, keywords, theme) in zip(cols, specs):
         matched_col = find_matching_column(df, keywords)
         total = sum_column(df, matched_col)
         formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
         sub = f"คอลัมน์: {matched_col}" if matched_col else "ไม่พบคอลัมน์ในชีต"
-        cards_html.append(
-            f"""
-            <div class="pastel-card {theme}">
-                <div class="pastel-label">{label}</div>
-                <div class="pastel-value">{formatted}</div>
-                <div class="pastel-sub">{sub}</div>
-            </div>
-            """
+
+        card_html = (
+            f'<div class="pastel-card {theme}">'
+            f'<div class="pastel-label">{escape(label)}</div>'
+            f'<div class="pastel-value">{escape(formatted)}</div>'
+            f'<div class="pastel-sub">{escape(sub)}</div>'
+            f"</div>"
         )
-    cards_html.append("</div>")
-    st.markdown("".join(cards_html), unsafe_allow_html=True)
+        col_ui.markdown(card_html, unsafe_allow_html=True)
 
 
 def login_screen() -> None:
