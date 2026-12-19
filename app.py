@@ -41,6 +41,19 @@ PROVINCE_PASTEL_COLORS: dict[str, str] = {
     "อื่นๆ": "#f8fafc",
 }
 
+# ไล่สีจากมากที่สุด (แดงเข้ม) -> ลดหลั่นลงมา -> น้อยที่สุด (เขียว)
+RANK_GRADIENT_COLORS: list[str] = [
+    "#b91c1c",  # แดงเข้ม
+    "#dc2626",  # แดงสด
+    "#ea580c",  # ส้มเข้ม
+    "#f59e0b",  # ส้มเหลือง
+    "#eab308",  # เหลือง
+    "#84cc16",  # เขียวอมเหลือง
+    "#22c55e",  # เขียว
+    "#15803d",  # เขียวเข้ม
+    "#166534",  # เขียวลึก (เผื่อกรณีมีอื่นๆ)
+]
+
 SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
     ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue", "บาท"),
     ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint", "บาท"),
@@ -630,8 +643,8 @@ def inject_styles(compact_table: bool) -> None:
                 border-left: 4px solid #a78bfa;
             }}
             .chart-header-rose {{
-                background: linear-gradient(90deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
-                border-left: 4px solid #c084fc;
+                background: linear-gradient(90deg, #fee2e2 0%, #fef3c7 50%, #dcfce7 100%);
+                border-left: 4px solid #b91c1c;
             }}
             .chart-body {{
                 padding: 8px 12px 4px 12px;
@@ -679,6 +692,7 @@ def _render_horizontal_province_chart(
     bar_color: str,
     height: int = 275,
     bar_size: int = 20,
+    gradient_by_rank: bool = False,
 ) -> None:
     raw_series = (
         prov_df[metric_label]
@@ -696,6 +710,19 @@ def _render_horizontal_province_chart(
     )
 
     if alt is not None:
+        if gradient_by_rank:
+            palette = [
+                RANK_GRADIENT_COLORS[min(i, len(RANK_GRADIENT_COLORS) - 1)]
+                for i in range(len(province_order))
+            ]
+            color_enc = alt.Color(
+                "จังหวัด:N",
+                scale=alt.Scale(domain=province_order, range=palette),
+                legend=None,
+            )
+        else:
+            color_enc = alt.value(bar_color)
+
         base = alt.Chart(plot_df).encode(
             y=alt.Y(
                 "จังหวัด:N",
@@ -713,7 +740,7 @@ def _render_horizontal_province_chart(
                 alt.Tooltip("มูลค่า:Q", title=metric_label, format=",.2f"),
             ],
         )
-        bars = base.mark_bar(color=bar_color, cornerRadiusEnd=4, height=bar_size)
+        bars = base.mark_bar(cornerRadiusEnd=4, height=bar_size).encode(color=color_enc)
         labels = base.mark_text(
             align="left",
             baseline="middle",
@@ -725,11 +752,8 @@ def _render_horizontal_province_chart(
         chart = (bars + labels).properties(height=height)
         st.altair_chart(chart, width="stretch")
     else:
-        st.bar_chart(
-            plot_df.set_index("จังหวัด")[["มูลค่า"]],
-            horizontal=True,
-            height=height,
-        )
+        ordered_plot = plot_df.set_index("จังหวัด").loc[province_order, ["มูลค่า"]]
+        st.bar_chart(ordered_plot, horizontal=True, height=height)
 
 
 def _format_number_cell(val: object) -> str:
@@ -807,19 +831,20 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
             _render_horizontal_province_chart(prov_df, label, bar_color)
             st.markdown("</div></div>", unsafe_allow_html=True)
 
-    # กราฟที่ 5: รวมทั้งหมดแยกตามจังหวัด เรียงจากมากไปน้อย วางไว้เหนือตาราง
+    # กราฟที่ 5: รวมทั้งหมดแยกตามจังหวัด เรียงจากมากไปน้อย ไล่สีแดงเข้ม -> เขียว
     st.markdown(
         '<div class="chart-card">'
-        '<div class="chart-header chart-header-rose">อันดับรวมทั้งหมดแต่ละจังหวัด (มากไปน้อย · บาท)</div>'
+        '<div class="chart-header chart-header-rose">อันดับรวมทั้งหมดแต่ละจังหวัด (มากไปน้อย · แดงเข้ม → เขียว · บาท)</div>'
         '<div class="chart-body">',
         unsafe_allow_html=True,
     )
     _render_horizontal_province_chart(
         prov_df,
         "รวมทั้งหมด",
-        "#8b5cf6",
+        "#b91c1c",
         height=310,
         bar_size=22,
+        gradient_by_rank=True,
     )
     st.markdown("</div></div>", unsafe_allow_html=True)
 
