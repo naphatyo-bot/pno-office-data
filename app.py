@@ -169,7 +169,6 @@ def find_office_name_column(df: pd.DataFrame) -> str | None:
 
 
 def match_office_in_lookup(lookup_df: pd.DataFrame, user_code: str) -> tuple[bool, str, str]:
-    """คืนค่า (พบหรือไม่, รหัสที่ตรงในชีต, ชื่อที่ทำการ)"""
     target = str(user_code).strip()
     if lookup_df is None or lookup_df.empty or not target:
         return False, target, ""
@@ -307,9 +306,9 @@ def inject_styles(compact_table: bool) -> None:
             .app-header {{
                 display: flex;
                 flex-wrap: wrap;
-                align-items: baseline;
-                gap: 10px;
-                margin-bottom: 10px;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 12px;
             }}
             .app-title {{
                 font-size: 1.48rem !important;
@@ -318,16 +317,34 @@ def inject_styles(compact_table: bool) -> None:
                 margin: 0 !important;
                 letter-spacing: -0.01em;
             }}
-            .office-badge {{
+            .office-hero-box {{
+                display: inline-flex;
+                align-items: center;
+                gap: 12px;
+                padding: 8px 18px;
+                border-radius: 16px;
+                background: linear-gradient(115deg, #dceeff 0%, #f5efff 50%, #ffe3e9 100%);
+                border: 1px solid rgba(225, 130, 155, 0.32);
+                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.16);
+            }}
+            .office-hero-name {{
+                font-size: 1.28rem;
+                font-weight: 700;
+                letter-spacing: -0.01em;
+                background: linear-gradient(90deg, #1e40af 0%, #9d174d 100%);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+            }}
+            .office-hero-code {{
                 display: inline-flex;
                 align-items: center;
                 padding: 3px 11px;
                 border-radius: 999px;
-                font-size: 0.84rem;
-                font-weight: 500;
-                background: #eef4ff;
-                color: #1d4ed8;
-                border: 1px solid #bfdbfe;
+                font-size: 1.02rem;
+                font-weight: 700;
+                color: #9f1239;
+                background: rgba(255, 255, 255, 0.85);
+                border: 1px solid rgba(244, 114, 182, 0.45);
             }}
             .kpi-card {{
                 background: #f8fafc;
@@ -486,7 +503,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         with st.form("login_form"):
             username = st.text_input("Username", placeholder="เช่น 38000 หรือ 40110").strip()
             password = st.text_input("Password", type="password", placeholder="1234").strip()
-            submitted = st.form_submit_button("เข้าสู่ระบบ", use_container_width=True)
+            submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
         st.markdown("</div>", unsafe_allow_html=True)
 
@@ -617,7 +634,7 @@ def main() -> None:
         )
         if role == "admin":
             st.caption(f"คอลัมน์ที่พบ: {list(df.columns)}")
-            st.dataframe(df.head(5), use_container_width=True, hide_index=True)
+            st.dataframe(df.head(5), width="stretch", hide_index=True)
         return
 
     df[code_col] = df[code_col].astype(str).str.strip()
@@ -636,7 +653,7 @@ def main() -> None:
         with top_right:
             render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
     else:
-        found, matched_code, cached_name = match_office_in_lookup(lookup_df, user)
+        found, matched_code, _ = match_office_in_lookup(lookup_df, user)
         if not lookup_df.empty and not found:
             st.error(
                 f'ไม่พบรหัสที่ทำการ `{user}` ในชีต `{lookup_sheet_name}` แล้ว กรุณาติดต่อผู้ดูแลระบบ'
@@ -649,15 +666,16 @@ def main() -> None:
         office_name = get_office_name_from_lookup(lookup_df, active_code, view_df) or str(
             auth.get("office_name", "")
         ).strip()
-        badge_text = (
-            f"{escape(office_name)} ({escape(active_code)})"
+        name_html = (
+            f'<span class="office-hero-name">{escape(office_name)}</span>'
             if office_name
-            else f"รหัส {escape(active_code)}"
+            else ""
         )
+        code_html = f'<span class="office-hero-code">{escape(active_code)}</span>'
         st.markdown(
             f'<div class="app-header">'
             f'<h1 class="app-title">ข้อมูล ปณอ.</h1>'
-            f'<span class="office-badge">{badge_text}</span>'
+            f'<div class="office-hero-box">{name_html}{code_html}</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -674,7 +692,7 @@ def main() -> None:
     }
     st.dataframe(
         view_df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         column_config=col_config,
         height=440,
