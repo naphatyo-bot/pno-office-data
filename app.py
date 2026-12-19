@@ -766,18 +766,59 @@ def inject_styles(compact_table: bool) -> None:
             .chart-body {{
                 padding: 8px 12px 4px 12px;
             }}
-            .login-title {{
-                font-size: 1.35rem;
-                font-weight: 700;
-                margin-bottom: 4px;
-                text-align: center;
-                color: #0f172a;
+            /* กล่องเข้าสู่ระบบแนวพาสเทล แดง · น้ำเงิน · เขียว */
+            .login-box-marker {{
+                display: none;
             }}
-            .login-sub {{
-                font-size: 0.82rem;
-                color: #64748b;
+            div[data-testid="stVerticalBlock"]:has(.login-box-marker) {{
+                position: relative;
+                background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important;
+                border: 2px solid #93c5fd !important;
+                border-radius: 20px !important;
+                padding: 22px 24px 20px 24px !important;
+                margin-top: 2.5rem !important;
+                box-shadow: 0 12px 30px rgba(59, 130, 246, 0.12), 0 4px 12px rgba(16, 185, 129, 0.08) !important;
+                overflow: hidden;
+            }}
+            div[data-testid="stVerticalBlock"]:has(.login-box-marker)::before {{
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 6px;
+                background: linear-gradient(90deg, #f28b82 0%, #60a5fa 50%, #4ade80 100%);
+            }}
+            div[data-testid="stVerticalBlock"]:has(.login-box-marker) .stTextInput > div > div > input {{
+                background: rgba(255, 255, 255, 0.92) !important;
+                border: 1.5px solid #bfdbfe !important;
+                border-radius: 12px !important;
+                color: #0f172a !important;
+            }}
+            div[data-testid="stVerticalBlock"]:has(.login-box-marker) .stTextInput > div > div > input:focus {{
+                border-color: #60a5fa !important;
+                box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2) !important;
+            }}
+            div[data-testid="stVerticalBlock"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button {{
+                background: linear-gradient(90deg, #f4978e 0%, #60a5fa 52%, #4ade80 100%) !important;
+                color: #0f172a !important;
+                font-weight: 700 !important;
+                border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+                border-radius: 12px !important;
+                min-height: 42px !important;
+                box-shadow: 0 4px 12px rgba(96, 165, 250, 0.22) !important;
+            }}
+            div[data-testid="stVerticalBlock"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button:hover {{
+                filter: brightness(1.03);
+            }}
+            .login-title {{
+                font-size: 1.48rem;
+                font-weight: 700;
+                margin: 2px 0 14px 0;
                 text-align: center;
-                margin-bottom: 16px;
+                background: linear-gradient(90deg, #be123c 0%, #1d4ed8 55%, #047857 100%);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
             }}
             {table_css}
         </style>
@@ -1066,12 +1107,9 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
     inject_styles(compact_table=True)
     _, center, _ = st.columns([1.2, 1, 1.2])
     with center:
-        with st.container(border=True):
+        with st.container():
+            st.markdown('<span class="login-box-marker"></span>', unsafe_allow_html=True)
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
-            st.markdown(
-                '<div class="login-sub">จังหวัดใช้รหัสศูนย์จังหวัด เช่น 40000 หรือชื่อจังหวัด และที่ทำการใช้รหัสตามชีต · Password 1234</div>',
-                unsafe_allow_html=True,
-            )
 
             with st.form("login_form"):
                 username = st.text_input(
