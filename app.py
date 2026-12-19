@@ -277,7 +277,7 @@ def inject_styles(compact_table: bool) -> None:
         [data-testid="stDataFrame"] th,
         [data-testid="stDataFrame"] td {
             font-size: 11.5px !important;
-            padding: 3px 6px !important;
+            padding: 2px 6px !important;
             white-space: nowrap !important;
         }
         """
@@ -286,7 +286,7 @@ def inject_styles(compact_table: bool) -> None:
         [data-testid="stDataFrame"] th,
         [data-testid="stDataFrame"] td {
             font-size: 13px !important;
-            padding: 6px 10px !important;
+            padding: 5px 10px !important;
         }
         """
     )
@@ -308,10 +308,10 @@ def inject_styles(compact_table: bool) -> None:
                 width: 0 !important;
             }}
             .block-container {{
-                padding-top: 3.1rem !important;
-                padding-bottom: 1.35rem !important;
-                padding-left: 1.35rem !important;
-                padding-right: 1.35rem !important;
+                padding-top: 3.45rem !important;
+                padding-bottom: 0.9rem !important;
+                padding-left: 1.15rem !important;
+                padding-right: 1.15rem !important;
                 max-width: 100% !important;
                 overflow: visible !important;
             }}
@@ -320,52 +320,66 @@ def inject_styles(compact_table: bool) -> None:
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
                 background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%);
-                border: 2px solid #d7a6c8 !important;
-                border-radius: 18px;
-                padding: 12px 18px;
-                margin-bottom: 14px;
-                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.16);
+                border: 1.8px solid #d4a3c7 !important;
+                border-radius: 14px;
+                padding: 7px 14px;
+                margin-top: 2px;
+                margin-bottom: 8px;
+                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.12);
+            }}
+            div[data-testid="stVerticalBlock"]:has(.admin-header-marker) .stSelectbox > div > div {{
+                min-height: 34px !important;
+                font-size: 0.86rem !important;
+                border-radius: 10px !important;
+            }}
+            div[data-testid="stVerticalBlock"]:has(.admin-header-marker) [data-testid="stPopover"] > button {{
+                min-height: 34px !important;
+                padding: 0.25rem 0.7rem !important;
+                font-size: 0.84rem !important;
+                border-radius: 10px !important;
+                white-space: nowrap !important;
             }}
             .admin-title {{
-                font-size: 1.32rem;
+                font-size: 1.15rem;
                 font-weight: 700;
                 color: #1e3a8a;
                 letter-spacing: -0.01em;
                 margin: 0;
-                line-height: 1.25;
+                line-height: 1.2;
                 white-space: nowrap;
             }}
-            .admin-filter-label {{
-                font-size: 0.74rem;
+            .admin-filter-inline {{
+                font-size: 0.78rem;
                 font-weight: 600;
                 color: #9f1239;
-                margin-bottom: 2px;
+                text-align: right;
                 white-space: nowrap;
+                padding-right: 4px;
             }}
             .office-hero-box {{
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 10px;
-                min-height: 52px;
-                padding: 10px 20px;
-                border-radius: 16px;
+                gap: 8px;
+                min-height: 40px;
+                padding: 6px 14px;
+                border-radius: 13px;
                 background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
-                border: 2px solid #d99bb8 !important;
-                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+                border: 1.8px solid #d4a3c7 !important;
+                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.12);
             }}
             .office-hero-prefix {{
-                font-size: 1.22rem;
+                font-size: 1.05rem;
                 font-weight: 600;
                 color: #0f172a;
             }}
             .office-hero-sep {{
-                font-size: 1.15rem;
+                font-size: 1rem;
                 font-weight: 500;
                 color: #64748b;
             }}
             .office-hero-name {{
-                font-size: 1.28rem;
+                font-size: 1.12rem;
                 font-weight: 700;
                 color: #1e3a8a;
                 letter-spacing: -0.01em;
@@ -373,73 +387,73 @@ def inject_styles(compact_table: bool) -> None:
             .office-hero-code {{
                 display: inline-flex;
                 align-items: center;
-                padding: 3px 12px;
+                padding: 2px 10px;
                 border-radius: 999px;
-                font-size: 1.02rem;
+                font-size: 0.92rem;
                 font-weight: 700;
                 color: #9f1239;
                 background: rgba(255, 255, 255, 0.95);
                 border: 1.5px solid #e58eb0;
             }}
-            /* ปุ่มออกจากระบบในแนวเดียวกับหัวข้อ ชิดขวาบริเวณการ์ดม่วง */
             div[data-testid="stButton"] > button[kind="secondary"] {{
-                border-radius: 14px !important;
-                border: 2px solid #c48ee8 !important;
+                border-radius: 11px !important;
+                border: 1.8px solid #c48ee8 !important;
                 background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important;
                 color: #5b21b6 !important;
                 font-weight: 600 !important;
-                min-height: 52px !important;
-                padding: 0.55rem 1.05rem !important;
+                min-height: 36px !important;
+                padding: 0.28rem 0.8rem !important;
+                font-size: 0.85rem !important;
                 white-space: nowrap !important;
-                box-shadow: 0 3px 10px rgba(139, 92, 246, 0.14) !important;
+                box-shadow: 0 2px 6px rgba(139, 92, 246, 0.1) !important;
             }}
             div[data-testid="stButton"] > button[kind="secondary"]:hover {{
                 border-color: #a855f7 !important;
                 color: #4c1d95 !important;
             }}
             .pastel-card {{
-                border-radius: 13px;
-                padding: 13px 15px;
+                border-radius: 11px;
+                padding: 9px 13px;
                 border: 1.5px solid rgba(15, 23, 42, 0.09);
-                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-                margin-bottom: 10px;
+                box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+                margin-bottom: 8px;
             }}
             .pastel-blue {{
                 background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%);
                 border-color: #b7d7fa;
-                border-left: 5px solid #60a5fa;
+                border-left: 4px solid #60a5fa;
             }}
             .pastel-mint {{
                 background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%);
                 border-color: #aee3cb;
-                border-left: 5px solid #34d399;
+                border-left: 4px solid #34d399;
             }}
             .pastel-peach {{
                 background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%);
                 border-color: #f3ccb0;
-                border-left: 5px solid #fb923c;
+                border-left: 4px solid #fb923c;
             }}
             .pastel-lavender {{
                 background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%);
                 border-color: #d3c2fa;
-                border-left: 5px solid #a78bfa;
+                border-left: 4px solid #a78bfa;
             }}
             .pastel-label {{
-                font-size: 0.81rem;
+                font-size: 0.76rem;
                 font-weight: 500;
                 color: #334155;
-                margin-bottom: 3px;
+                margin-bottom: 2px;
             }}
             .pastel-value {{
-                font-size: 1.32rem;
-                font-weight: 600;
+                font-size: 1.18rem;
+                font-weight: 700;
                 color: #0f172a;
-                line-height: 1.2;
+                line-height: 1.18;
             }}
             .pastel-sub {{
-                font-size: 0.72rem;
+                font-size: 0.69rem;
                 color: #64748b;
-                margin-top: 3px;
+                margin-top: 2px;
             }}
             .login-title {{
                 font-size: 1.35rem;
@@ -624,19 +638,20 @@ def main() -> None:
         codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, filter_col, cfg_col, out_col = st.columns(
-                [1.8, 1.0, 0.48, 0.52], vertical_alignment="center"
+            left_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
+                [1.9, 0.55, 0.85, 0.44, 0.52], vertical_alignment="center"
             )
             with left_col:
                 st.markdown(
                     '<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>',
                     unsafe_allow_html=True,
                 )
-            with filter_col:
+            with lbl_col:
                 st.markdown(
-                    f'<div class="admin-filter-label">กรองตาม {escape(code_col)}</div>',
+                    f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>',
                     unsafe_allow_html=True,
                 )
+            with filter_col:
                 selected_code = st.selectbox(
                     f"กรองตาม {code_col}",
                     codes,
@@ -699,7 +714,7 @@ def main() -> None:
         )
         code_html = f'<span class="office-hero-code">{escape(active_code)}</span>'
 
-        head_left, head_right = st.columns([5.2, 1.0], vertical_alignment="center")
+        head_left, head_right = st.columns([5.8, 0.85], vertical_alignment="center")
         with head_left:
             st.markdown(
                 f'<div class="office-hero-box">'
@@ -729,7 +744,7 @@ def main() -> None:
         width="stretch",
         hide_index=True,
         column_config=col_config,
-        height=460,
+        height=580,
     )
 
     if role == "admin":
