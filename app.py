@@ -12,7 +12,11 @@ OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
-st.set_page_config(page_title="ข้อมูล ปณอ. แต่ละที่ทำการ", layout="wide")
+st.set_page_config(
+    page_title="ข้อมูล ปณอ. แต่ละที่ทำการ",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 
 def get_admin_username() -> str:
@@ -296,22 +300,19 @@ def inject_styles(compact_table: bool) -> None:
             html, body, [class*="css"], .stMarkdown, .stTextInput, .stSelectbox, button {{
                 font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important;
             }}
+            /* ซ่อนแถบเมนูด้านซ้ายและปุ่มพับ sidebar */
+            [data-testid="stSidebar"],
+            [data-testid="collapsedControl"],
+            button[kind="headerNoPadding"] {{
+                display: none !important;
+                width: 0 !important;
+            }}
             .block-container {{
-                padding-top: 2.65rem !important;
-                padding-bottom: 1.4rem !important;
+                padding-top: 2.35rem !important;
+                padding-bottom: 1.35rem !important;
                 padding-left: 1.35rem !important;
                 padding-right: 1.35rem !important;
                 max-width: 100% !important;
-                overflow: visible !important;
-            }}
-            .app-header {{
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 10px;
-                margin-top: 4px;
-                margin-bottom: 14px;
-                padding-top: 4px;
                 overflow: visible !important;
             }}
             .admin-header-marker {{
@@ -319,7 +320,6 @@ def inject_styles(compact_table: bool) -> None:
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
                 background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%);
-                border: 2px solid transparent;
                 border-radius: 18px;
                 padding: 12px 18px;
                 margin-bottom: 14px;
@@ -329,15 +329,16 @@ def inject_styles(compact_table: bool) -> None:
                     0 6px 18px rgba(148, 163, 184, 0.14);
             }}
             .admin-title {{
-                font-size: 1.35rem;
+                font-size: 1.32rem;
                 font-weight: 700;
                 color: #1e3a8a;
                 letter-spacing: -0.01em;
                 margin: 0;
                 line-height: 1.25;
+                white-space: nowrap;
             }}
             .admin-filter-label {{
-                font-size: 0.78rem;
+                font-size: 0.74rem;
                 font-weight: 600;
                 color: #9f1239;
                 margin-bottom: 2px;
@@ -355,7 +356,7 @@ def inject_styles(compact_table: bool) -> None:
                 box-shadow: 0 4px 14px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
             }}
             .office-hero-prefix {{
-                font-size: 1.24rem;
+                font-size: 1.22rem;
                 font-weight: 600;
                 color: #0f172a;
             }}
@@ -365,7 +366,7 @@ def inject_styles(compact_table: bool) -> None:
                 color: #64748b;
             }}
             .office-hero-name {{
-                font-size: 1.32rem;
+                font-size: 1.28rem;
                 font-weight: 700;
                 color: #1e3a8a;
                 letter-spacing: -0.01em;
@@ -375,11 +376,26 @@ def inject_styles(compact_table: bool) -> None:
                 align-items: center;
                 padding: 3px 12px;
                 border-radius: 999px;
-                font-size: 1.05rem;
+                font-size: 1.02rem;
                 font-weight: 700;
                 color: #9f1239;
                 background: rgba(255, 255, 255, 0.94);
                 border: 1.5px solid #f4a3c0;
+            }}
+            /* ปุ่มออกจากระบบในแนวเดียวกับหัวข้อ ชิดขวาบริเวณการ์ดม่วง */
+            div[data-testid="stButton"] > button[kind="secondary"] {{
+                border-radius: 12px !important;
+                border: 1.5px solid #d8b4fe !important;
+                background: linear-gradient(135deg, #f3e8ff 0%, #ffe4ec 100%) !important;
+                color: #6b21a8 !important;
+                font-weight: 600 !important;
+                padding: 0.48rem 0.95rem !important;
+                white-space: nowrap !important;
+                box-shadow: 0 2px 8px rgba(168, 85, 247, 0.12) !important;
+            }}
+            div[data-testid="stButton"] > button[kind="secondary"]:hover {{
+                border-color: #c084fc !important;
+                color: #581c87 !important;
             }}
             .pastel-card {{
                 border-radius: 13px;
@@ -421,17 +437,9 @@ def inject_styles(compact_table: bool) -> None:
                 color: #64748b;
                 margin-top: 3px;
             }}
-            .login-wrap {{
-                max-width: 390px;
-                margin: 48px auto 0 auto;
-                padding: 24px 28px;
-                border: 1px solid rgba(49, 51, 63, 0.14);
-                border-radius: 14px;
-                background: rgba(255, 255, 255, 0.94);
-            }}
             .login-title {{
-                font-size: 1.32rem;
-                font-weight: 600;
+                font-size: 1.35rem;
+                font-weight: 700;
                 margin-bottom: 4px;
                 text-align: center;
                 color: #0f172a;
@@ -490,21 +498,19 @@ def render_summary_cards(df: pd.DataFrame) -> None:
 
 def login_screen(use_service_account: bool, cache_bust: int) -> None:
     inject_styles(compact_table=True)
-    _, center, _ = st.columns([1, 1.2, 1])
+    _, center, _ = st.columns([1.2, 1, 1.2])
     with center:
-        st.markdown('<div class="login-wrap">', unsafe_allow_html=True)
-        st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="login-sub">ที่ทำการใช้รหัสตามชีต "รหัสและที่ทำการ" และ Password 1234</div>',
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="login-sub">ที่ทำการใช้รหัสตามชีต "รหัสและที่ทำการ" และ Password 1234</div>',
+                unsafe_allow_html=True,
+            )
 
-        with st.form("login_form"):
-            username = st.text_input("Username", placeholder="เช่น 38000 หรือ 40110").strip()
-            password = st.text_input("Password", type="password", placeholder="1234").strip()
-            submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
-
-        st.markdown("</div>", unsafe_allow_html=True)
+            with st.form("login_form"):
+                username = st.text_input("Username", placeholder="เช่น 38000 หรือ 40110").strip()
+                password = st.text_input("Password", type="password", placeholder="1234").strip()
+                submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
     if not submitted:
         return
@@ -553,6 +559,14 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
 def main() -> None:
     if "cache_bust" not in st.session_state:
         st.session_state["cache_bust"] = 0
+    if "compact_table" not in st.session_state:
+        st.session_state["compact_table"] = True
+    if "gid" not in st.session_state:
+        st.session_state["gid"] = DEFAULT_GID
+    if "lookup_sheet_name" not in st.session_state:
+        st.session_state["lookup_sheet_name"] = OFFICE_LOOKUP_SHEET
+    if "worksheet_name" not in st.session_state:
+        st.session_state["worksheet_name"] = ""
 
     use_service_account = "gcp_service_account" in st.secrets
 
@@ -564,47 +578,11 @@ def main() -> None:
     role = auth["role"]
     user = auth["user"]
 
-    with st.sidebar:
-        st.markdown(f"**ผู้ใช้งาน:** `{user}`")
-        st.markdown(
-            f"**สิทธิ์:** `{'Admin (ดูได้ทั้งหมด)' if role == 'admin' else 'ที่ทำการ (เฉพาะของตนเอง)'}`"
-        )
-        compact_table = st.toggle("บีบตารางแนวนอนสุด", value=True)
+    inject_styles(compact_table=st.session_state["compact_table"])
 
-        gid = DEFAULT_GID
-        worksheet_name = ""
-        lookup_sheet_name = OFFICE_LOOKUP_SHEET
-
-        if role == "admin":
-            st.divider()
-            st.subheader("จัดการข้อมูล (Admin)")
-            gid = (
-                st.text_input("GID ของชีตหลัก", value=DEFAULT_GID).strip()
-                or DEFAULT_GID
-            )
-            lookup_sheet_name = (
-                st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=OFFICE_LOOKUP_SHEET).strip()
-                or OFFICE_LOOKUP_SHEET
-            )
-            if use_service_account:
-                worksheet_name = st.text_input(
-                    "ชื่อแท็บหลัก (Service Account)", value=""
-                ).strip()
-
-            if st.button("อัปเดตข้อมูลจาก Google Sheets ตอนนี้", type="primary"):
-                st.session_state["cache_bust"] += 1
-                load_sheet_via_csv.clear()
-                load_lookup_via_csv.clear()
-                if use_service_account:
-                    load_sheet_via_service_account.clear()
-                st.rerun()
-
-        st.divider()
-        if st.button("ออกจากระบบ"):
-            st.session_state.pop("auth", None)
-            st.rerun()
-
-    inject_styles(compact_table=compact_table)
+    gid = st.session_state["gid"]
+    lookup_sheet_name = st.session_state["lookup_sheet_name"]
+    worksheet_name = st.session_state["worksheet_name"]
 
     try:
         if use_service_account:
@@ -642,13 +620,15 @@ def main() -> None:
         codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, right_col = st.columns([1.6, 1], vertical_alignment="center")
+            left_col, filter_col, cfg_col, out_col = st.columns(
+                [1.8, 1.0, 0.48, 0.52], vertical_alignment="center"
+            )
             with left_col:
                 st.markdown(
                     '<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>',
                     unsafe_allow_html=True,
                 )
-            with right_col:
+            with filter_col:
                 st.markdown(
                     f'<div class="admin-filter-label">กรองตาม {escape(code_col)}</div>',
                     unsafe_allow_html=True,
@@ -658,6 +638,41 @@ def main() -> None:
                     codes,
                     label_visibility="collapsed",
                 )
+            with cfg_col:
+                with st.popover("ตั้งค่า"):
+                    st.markdown(f"**ผู้ใช้งาน:** `{user}`")
+                    st.session_state["compact_table"] = st.toggle(
+                        "บีบตารางแนวนอนสุด",
+                        value=st.session_state["compact_table"],
+                    )
+                    new_gid = (
+                        st.text_input("GID ของชีตหลัก", value=gid).strip()
+                        or DEFAULT_GID
+                    )
+                    new_lookup = (
+                        st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=lookup_sheet_name).strip()
+                        or OFFICE_LOOKUP_SHEET
+                    )
+                    new_ws = (
+                        st.text_input("ชื่อแท็บหลัก (Service Account)", value=worksheet_name).strip()
+                        if use_service_account
+                        else ""
+                    )
+                    if st.button("อัปเดตข้อมูลจาก Google Sheets", type="primary", width="stretch"):
+                        st.session_state["gid"] = new_gid
+                        st.session_state["lookup_sheet_name"] = new_lookup
+                        st.session_state["worksheet_name"] = new_ws
+                        st.session_state["cache_bust"] += 1
+                        load_sheet_via_csv.clear()
+                        load_lookup_via_csv.clear()
+                        if use_service_account:
+                            load_sheet_via_service_account.clear()
+                        st.rerun()
+            with out_col:
+                if st.button("ออกจากระบบ", type="secondary", width="stretch"):
+                    st.session_state.pop("auth", None)
+                    st.rerun()
+
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
     else:
         found, matched_code, _ = match_office_in_lookup(lookup_df, user)
@@ -679,16 +694,22 @@ def main() -> None:
             else ""
         )
         code_html = f'<span class="office-hero-code">{escape(active_code)}</span>'
-        st.markdown(
-            f'<div class="app-header">'
-            f'<div class="office-hero-box">'
-            f'<span class="office-hero-prefix">ข้อมูล ปณอ.</span>'
-            f'{name_html}'
-            f'{code_html}'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
+
+        head_left, head_right = st.columns([5.2, 1.0], vertical_alignment="center")
+        with head_left:
+            st.markdown(
+                f'<div class="office-hero-box">'
+                f'<span class="office-hero-prefix">ข้อมูล ปณอ.</span>'
+                f'{name_html}'
+                f'{code_html}'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+        with head_right:
+            if st.button("ออกจากระบบ", type="secondary", width="stretch"):
+                st.session_state.pop("auth", None)
+                st.rerun()
+
         if view_df.empty:
             st.warning(f"ไม่พบข้อมูลของที่ทำการ `{active_code}` ในคอลัมน์ `{code_col}`")
             return
@@ -696,7 +717,7 @@ def main() -> None:
     render_summary_cards(view_df)
 
     col_config = {
-        col: st.column_config.TextColumn(col, width="small" if compact_table else "medium")
+        col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
         for col in view_df.columns
     }
     st.dataframe(
