@@ -766,11 +766,11 @@ def inject_styles(compact_table: bool) -> None:
             .chart-body {{
                 padding: 8px 12px 4px 12px;
             }}
-            /* กล่องเข้าสู่ระบบแนวพาสเทล แดง · น้ำเงิน · เขียว */
+            /* กล่องเข้าสู่ระบบเดี่ยว แนวพาสเทล แดง · น้ำเงิน · เขียว (ไม่ซ้อน) */
             .login-box-marker {{
                 display: none;
             }}
-            div[data-testid="stVerticalBlock"]:has(.login-box-marker) {{
+            div[data-testid="stForm"]:has(.login-box-marker) {{
                 position: relative;
                 background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important;
                 border: 2px solid #93c5fd !important;
@@ -780,7 +780,7 @@ def inject_styles(compact_table: bool) -> None:
                 box-shadow: 0 12px 30px rgba(59, 130, 246, 0.12), 0 4px 12px rgba(16, 185, 129, 0.08) !important;
                 overflow: hidden;
             }}
-            div[data-testid="stVerticalBlock"]:has(.login-box-marker)::before {{
+            div[data-testid="stForm"]:has(.login-box-marker)::before {{
                 content: "";
                 position: absolute;
                 top: 0;
@@ -789,17 +789,31 @@ def inject_styles(compact_table: bool) -> None:
                 height: 6px;
                 background: linear-gradient(90deg, #f28b82 0%, #60a5fa 50%, #4ade80 100%);
             }}
-            div[data-testid="stVerticalBlock"]:has(.login-box-marker) .stTextInput > div > div > input {{
-                background: rgba(255, 255, 255, 0.92) !important;
+            div[data-testid="stForm"]:has(.login-box-marker) > div,
+            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stVerticalBlock"] {{
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }}
+            div[data-testid="stForm"]:has(.login-box-marker) .stTextInput {{
+                margin-bottom: 10px !important;
+            }}
+            div[data-testid="stForm"]:has(.login-box-marker) .stTextInput > div > div > input {{
+                background: rgba(255, 255, 255, 0.94) !important;
                 border: 1.5px solid #bfdbfe !important;
                 border-radius: 12px !important;
                 color: #0f172a !important;
             }}
-            div[data-testid="stVerticalBlock"]:has(.login-box-marker) .stTextInput > div > div > input:focus {{
+            div[data-testid="stForm"]:has(.login-box-marker) .stTextInput > div > div > input:focus {{
                 border-color: #60a5fa !important;
                 box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2) !important;
             }}
-            div[data-testid="stVerticalBlock"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button {{
+            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] {{
+                margin-top: 8px !important;
+            }}
+            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button {{
                 background: linear-gradient(90deg, #f4978e 0%, #60a5fa 52%, #4ade80 100%) !important;
                 color: #0f172a !important;
                 font-weight: 700 !important;
@@ -808,13 +822,13 @@ def inject_styles(compact_table: bool) -> None:
                 min-height: 42px !important;
                 box-shadow: 0 4px 12px rgba(96, 165, 250, 0.22) !important;
             }}
-            div[data-testid="stVerticalBlock"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button:hover {{
+            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button:hover {{
                 filter: brightness(1.03);
             }}
             .login-title {{
                 font-size: 1.48rem;
                 font-weight: 700;
-                margin: 2px 0 14px 0;
+                margin: 2px 0 16px 0;
                 text-align: center;
                 background: linear-gradient(90deg, #be123c 0%, #1d4ed8 55%, #047857 100%);
                 -webkit-background-clip: text;
@@ -1107,16 +1121,14 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
     inject_styles(compact_table=True)
     _, center, _ = st.columns([1.2, 1, 1.2])
     with center:
-        with st.container():
+        with st.form("login_form"):
             st.markdown('<span class="login-box-marker"></span>', unsafe_allow_html=True)
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
-
-            with st.form("login_form"):
-                username = st.text_input(
-                    "Username", placeholder="เช่น 40000, ขอนแก่น หรือ 40000105"
-                ).strip()
-                password = st.text_input("Password", type="password", placeholder="1234").strip()
-                submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
+            username = st.text_input(
+                "Username", placeholder="เช่น 40000, ขอนแก่น หรือ 40000105"
+            ).strip()
+            password = st.text_input("Password", type="password", placeholder="1234").strip()
+            submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
     if not submitted:
         return
