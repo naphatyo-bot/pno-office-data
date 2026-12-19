@@ -41,17 +41,17 @@ PROVINCE_PASTEL_COLORS: dict[str, str] = {
     "อื่นๆ": "#f8fafc",
 }
 
-# ไล่สีจากมากที่สุด (แดงเข้ม) -> ลดหลั่นลงมา -> น้อยที่สุด (เขียว)
+# ไล่สีพาสเทลจากมากที่สุด (แดงพาสเทล) -> ลดหลั่นลงมา -> น้อยที่สุด (เขียวพาสเทล)
 RANK_GRADIENT_COLORS: list[str] = [
-    "#b91c1c",  # แดงเข้ม
-    "#dc2626",  # แดงสด
-    "#ea580c",  # ส้มเข้ม
-    "#f59e0b",  # ส้มเหลือง
-    "#eab308",  # เหลือง
-    "#84cc16",  # เขียวอมเหลือง
-    "#22c55e",  # เขียว
-    "#15803d",  # เขียวเข้ม
-    "#166534",  # เขียวลึก (เผื่อกรณีมีอื่นๆ)
+    "#f28b82",  # แดงพาสเทล
+    "#f6a68d",  # แดงส้มพาสเทล
+    "#f8be8a",  # ส้มพาสเทล
+    "#fad390",  # ส้มเหลืองพาสเทล
+    "#f7e59c",  # เหลืองพาสเทล
+    "#d8e89e",  # เขียวอมเหลืองพาสเทล
+    "#b6e3b5",  # เขียวพาสเทล
+    "#8fd3b6",  # เขียวมิ้นต์พาสเทล
+    "#a8d5c2",  # เขียวอ่อนพาสเทล (เผื่อกรณีมีอื่นๆ)
 ]
 
 SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
@@ -643,8 +643,8 @@ def inject_styles(compact_table: bool) -> None:
                 border-left: 4px solid #a78bfa;
             }}
             .chart-header-rose {{
-                background: linear-gradient(90deg, #fee2e2 0%, #fef3c7 50%, #dcfce7 100%);
-                border-left: 4px solid #b91c1c;
+                background: linear-gradient(90deg, #fde8e8 0%, #fef6dc 50%, #e4f7ec 100%);
+                border-left: 4px solid #f28b82;
             }}
             .chart-body {{
                 padding: 8px 12px 4px 12px;
@@ -831,17 +831,17 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
             _render_horizontal_province_chart(prov_df, label, bar_color)
             st.markdown("</div></div>", unsafe_allow_html=True)
 
-    # กราฟที่ 5: รวมทั้งหมดแยกตามจังหวัด เรียงจากมากไปน้อย ไล่สีแดงเข้ม -> เขียว
+    # กราฟที่ 5: รวมทั้งหมดแยกตามจังหวัด เรียงจากมากไปน้อย โทนพาสเทล
     st.markdown(
         '<div class="chart-card">'
-        '<div class="chart-header chart-header-rose">อันดับรวมทั้งหมดแต่ละจังหวัด (มากไปน้อย · แดงเข้ม → เขียว · บาท)</div>'
+        '<div class="chart-header chart-header-rose">อันดับรวมทั้งหมดแต่ละจังหวัด</div>'
         '<div class="chart-body">',
         unsafe_allow_html=True,
     )
     _render_horizontal_province_chart(
         prov_df,
         "รวมทั้งหมด",
-        "#b91c1c",
+        "#f28b82",
         height=310,
         bar_size=22,
         gradient_by_rank=True,
