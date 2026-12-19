@@ -1,3 +1,4 @@
+from io import StringIO
 import pandas as pd
 import requests
 import streamlit as st
@@ -11,8 +12,8 @@ st.set_page_config(page_title="ข้อมูล ปณอ. แต่ละท�
 
 def get_admin_credentials() -> tuple[str, str]:
     auth_cfg = st.secrets.get("auth", {})
-    admin_user = str(auth_cfg.get("admin_username", "admin"))
-    admin_pass = str(auth_cfg.get("admin_password", "admin1234"))
+    admin_user = str(auth_cfg.get("admin_username", "admin")).strip()
+    admin_pass = str(auth_cfg.get("admin_password", "admin1234")).strip()
     return admin_user, admin_pass
 
 
@@ -25,7 +26,6 @@ def load_sheet_via_csv(sheet_id: str, gid: str, cache_bust: int) -> pd.DataFrame
     resp = requests.get(url, timeout=20)
     resp.raise_for_status()
     resp.encoding = "utf-8"
-    from io import StringIO
 
     df = pd.read_csv(StringIO(resp.text), dtype=str).fillna("")
     df.columns = [c.strip() for c in df.columns]
@@ -61,8 +61,9 @@ def find_postcode_column(df: pd.DataFrame) -> str | None:
         "postal_code",
         "zip",
     ]
+    lower_map = {c.lower() for c in candidates}
     for col in df.columns:
-        if col.strip().lower() in [c.lower() for c in candidates]:
+        if col.strip().lower() in lower_map:
             return col
     return None
 
@@ -70,16 +71,11 @@ def find_postcode_column(df: pd.DataFrame) -> str | None:
 def login_screen() -> None:
     st.title("เข้าสู่ระบบ — ข้อมูล ปณอ. แต่ละที่ทำการ")
     st.caption(
-        "ผู้ดูแลระบบ (Admin) ใช้บัญชีผู้ดูแล | ที่ทำการใช้ Username เป็นรหัสไปรษณีย์ และ Password เป็น 1234"
+        "Admin ใช้บัญชีผู้ดูแล | ที่ทำการใช้ Username เป็นรหัสไปรษณีย์ และ Password เป็น 1234"
     )
 
     with st.form("login_form"):
-        role = st.radio(
-            "ประเภทผู้ใช้งาน",
-            ["ที่ทำการ (รหัสไปรษณีย์)", "Admin (ผู้อัปเดตข้อมูล)"],
-            horizontal=True,
-        )
-        username = st.text_input("Username (รหัสไปรษณีย์ หรือ ชื่อ Admin)").strip()
+        username = st.text_input("Username").strip()
         password = st.text_input("Password", type="password").strip()
         submitted = st.form_submit_button("เข้าสู่ระบบ")
 
@@ -88,18 +84,14 @@ def login_screen() -> None:
 
     admin_user, admin_pass = get_admin_credentials()
 
-    if role.startswith("Admin"):
-        if username == admin_user and password == admin_pass:
-            st.session_state["auth"] = {"role": "admin", "user": username}
-            st.rerun()
-        else:
-            st.error("ชื่อผู้ใช้หรือรหัสผ่าน Admin ไม่ถูกต้อง")
+    if username == admin_user and password == admin_pass:
+        st.session_state["auth"] = {"role": "admin", "user": username}
+        st.rerun()
+    elif username and password == OFFICE_PASSWORDS:
+        st.session_state["auth"] = {"role": "office", "user": username}
+        st.rerun()
     else:
-        if username and password == OFFICE_PASSWORDS:
-            st.session_state["auth"] = {"role": "office", "user": username}
-            st.rerun()
-        else:
-            st.error("กรุณากรอกรหัสไปรษณีย์ และใช้รหัสผ่าน 1234")
+        st.error("Username หรือ Password ไม่ถูกต้อง")
 
 
 def main() -> None:
@@ -114,20 +106,23 @@ def main() -> None:
     role = auth["role"]
     user = auth["user"]
 
+    use_service_account = "gcp_service_account" in st.secrets
+
     with st.sidebar:
         st.markdown(f"**ผู้ใช้งาน:** `{user}`")
         st.markdown(f"**สิทธิ์:** `{'Admin' if role == 'admin' else 'ที่ทำการ'}`")
 
         gid = DEFAULT_GID
         worksheet_name = ""
-        use_service_account = "gcp_service_account" in st.secrets
 
         if role == "admin":
             st.divider()
             st.subheader("ตั้งค่าการดึงข้อมูล (Admin)")
-            gid = st.text_input("GID ของชีต", value=DEFAULT_GID)
+            gid = st.text_input("GID ของชีต", value=DEFAULT_GID).strip() or DEFAULT_GID
             if use_service_account:
-                worksheet_name = st.text_input("ชื่อแท็บ (ถ้าใช้ Service Account)", value="")
+                worksheet_name = st.text_input(
+                    "ชื่อแท็บ (ถ้าใช้ Service Account)", value=""
+                ).strip()
 
             if st.button("อัปเดตข้อมูลจาก Google Sheets ตอนนี้", type="primary"):
                 st.session_state["cache_bust"] += 1
@@ -144,7 +139,7 @@ def main() -> None:
     st.title("ข้อมูล ปณอ. แต่ละที่ทำการ")
 
     try:
-        if "gcp_service_account" in st.secrets:
+        if use_service_account:
             df = load_sheet_via_service_account(
                 SHEET_ID, worksheet_name, st.session_state["cache_bust"]
             )
@@ -155,7 +150,7 @@ def main() -> None:
     except Exception as exc:
         st.error(f"ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: {exc}")
         st.info(
-            "ตรวจสอบว่าชีตเปิดสิทธิ์ให้เข้าถึงได้ หรือตั้งค่า `[gcp_service_account]` ใน Streamlit Secrets แล้ว"
+            "ตรวจสอบว่าชีตเปิดสิทธิ์ให้เข้าถึงได้ หรือตั้งค่า [gcp_service_account] ใน Streamlit Secrets แล้ว"
         )
         return
 
@@ -173,6 +168,7 @@ def main() -> None:
 
     df[postcode_col] = df[postcode_col].astype(str).str.strip()
 
+    selected_code = "ทั้งหมด"
     if role == "admin":
         postcodes = ["ทั้งหมด"] + sorted(
             [p for p in df[postcode_col].unique() if p != ""]
@@ -189,7 +185,10 @@ def main() -> None:
 
     col1, col2 = st.columns(2)
     col1.metric("จำนวนแถวที่แสดง", len(view_df))
-    col2.metric("รหัสไปรษณีย์ที่ดู", "ทั้งหมด" if role == "admin" and selected_code == "ทั้งหมด" else user)
+    col2.metric(
+        "รหัสไปรษณีย์ที่ดู",
+        selected_code if role == "admin" else user,
+    )
 
     st.dataframe(view_df, use_container_width=True)
 
