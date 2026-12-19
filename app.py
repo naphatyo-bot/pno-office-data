@@ -62,16 +62,17 @@ SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
     ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue", "บาท"),
     ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint", "บาท"),
     (
-        "ค่าขนส่งถุง(รถยนต์)",
-        ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ขนส่งถุงรถยนต์"],
+        "ค่าขนส่งถุงรถยนต์",
+        ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ค่าขนส่งถุงรถยนต์", "ขนส่งถุงรถยนต์"],
         "pastel-peach",
         "บาท",
     ),
     (
-        "ค่า ผช.ต่อเดือน(ประมาณ)",
+        "ค่า ผช.ต่อเดือนประมาณ",
         [
             "ค่า ผช.ต่อเดือน(ประมาณ)",
             "ค่า ผช.ต่อเดือน (ประมาณ)",
+            "ค่า ผช.ต่อเดือนประมาณ",
             "ค่า ผช.ต่อเดือน",
             "ผช.ต่อเดือน",
             "ค่า ผช.นำจ่าย",
@@ -939,7 +940,7 @@ def render_dashboard_page(
     )
 
     header_title = (
-        f"แดชบอร์ดสรุปข้อมูล ปณอ. จังหวัด{province_name} ({province_prefix}xxx)"
+        f"แดชบอร์ดสรุปข้อมูล ปณอ. จังหวัด{province_name}"
         if is_province_scope
         else "แดชบอร์ดสรุปข้อมูล ปณอ. 8 จังหวัด"
     )
@@ -1003,7 +1004,7 @@ def render_dashboard_page(
             theme, ("#60a5fa", "chart-header-blue")
         )
         card_header = (
-            f"{label} (7 อันดับแรก · บาท)" if is_province_scope else f"{label} (บาท)"
+            f"{label} 7 อันดับแรก บาท" if is_province_scope else f"{label} บาท"
         )
         with slot:
             st.markdown(
@@ -1052,12 +1053,12 @@ def render_dashboard_page(
 
     if is_province_scope:
         st.caption(
-            f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} (รหัส ปณ. {province_prefix}xxx) | อ้างอิงคอลัมน์ {code_col}"
+            f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col}"
         )
     else:
         st.caption(
             f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
-            "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 46=กาฬสินธุ์)"
+            "38=บึงกาฬ 39=หนองบัวลำภู 40=ขอนแก่น 41=อุดรธานี 42=เลย 43=หนองคาย 44=มหาสารคาม 46=กาฬสินธุ์"
         )
 
 
@@ -1068,7 +1069,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         with st.container(border=True):
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="login-sub">จังหวัดใช้รหัสศูนย์จังหวัด (เช่น 40000) / ชื่อจังหวัด และที่ทำการใช้รหัสตามชีต · Password 1234</div>',
+                '<div class="login-sub">จังหวัดใช้รหัสศูนย์จังหวัด เช่น 40000 หรือชื่อจังหวัด และที่ทำการใช้รหัสตามชีต · Password 1234</div>',
                 unsafe_allow_html=True,
             )
 
@@ -1202,7 +1203,7 @@ def main() -> None:
     code_col = find_code_column(df)
     if code_col is None:
         st.error(
-            "ไม่พบคอลัมน์รหัสในชีต (รองรับ: รหัส ปณ., รหัสไปรษณีย์, รหัสที่ทำการ, รหัส)"
+            "ไม่พบคอลัมน์รหัสในชีต รองรับ รหัส ปณ. รหัสไปรษณีย์ รหัสที่ทำการ รหัส"
         )
         if role == "admin":
             st.caption(f"คอลัมน์ที่พบ: {list(df.columns)}")
@@ -1275,7 +1276,7 @@ def main() -> None:
                         or OFFICE_LOOKUP_SHEET
                     )
                     new_ws = (
-                        st.text_input("ชื่อแท็บหลัก (Service Account)", value=worksheet_name).strip()
+                        st.text_input("ชื่อแท็บหลัก Service Account", value=worksheet_name).strip()
                         if use_service_account
                         else ""
                     )
