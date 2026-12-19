@@ -17,6 +17,30 @@ def get_admin_credentials() -> tuple[str, str]:
     return admin_user, admin_pass
 
 
+def normalize_table(raw_df: pd.DataFrame) -> pd.DataFrame:
+    if raw_df.empty:
+        return raw_df
+
+    df = raw_df.copy()
+    unnamed_ratio = sum(str(c).startswith("Unnamed:") for c in df.columns) / max(len(df.columns), 1)
+
+    if unnamed_ratio >= 0.5:
+        header = [str(x).strip() for x in df.iloc[0].tolist()]
+        df = df.iloc[1:].reset_index(drop=True)
+        seen: dict[str, int] = {}
+        clean_cols: list[str] = []
+        for idx, name in enumerate(header):
+            base = name if name else f"คอลัมน์_{idx + 1}"
+            count = seen.get(base, 0) + 1
+            seen[base] = count
+            clean_cols.append(base if count == 1 else f"{base}_{count}")
+        df.columns = clean_cols
+
+    df.columns = [str(c).strip() for c in df.columns]
+    df = df.dropna(how="all").reset_index(drop=True)
+    return df
+
+
 @st.cache_data(show_spinner="กำลังดึงข้อมูลจาก Google Sheets...")
 def load_sheet_via_csv(sheet_id: str, gid: str, cache_bust: int) -> pd.DataFrame:
     url = (
@@ -27,9 +51,8 @@ def load_sheet_via_csv(sheet_id: str, gid: str, cache_bust: int) -> pd.DataFrame
     resp.raise_for_status()
     resp.encoding = "utf-8"
 
-    df = pd.read_csv(StringIO(resp.text), dtype=str).fillna("")
-    df.columns = [c.strip() for c in df.columns]
-    return df
+    raw_df = pd.read_csv(StringIO(resp.text), dtype=str).fillna("")
+    return normalize_table(raw_df)
 
 
 @st.cache_data(show_spinner="กำลังดึงข้อมูลผ่าน Service Account...")
@@ -46,17 +69,23 @@ def load_sheet_via_service_account(
     client = gspread.authorize(creds)
     sh = client.open_by_key(sheet_id)
     ws = sh.worksheet(worksheet_name) if worksheet_name else sh.sheet1
-    records = ws.get_all_records()
-    df = pd.DataFrame(records).astype(str).fillna("")
-    df.columns = [c.strip() for c in df.columns]
-    return df
+    values = ws.get_all_values()
+    if not values:
+        return pd.DataFrame()
+
+    header = [str(c).strip() for c in values[0]]
+    rows = values[1:]
+    raw_df = pd.DataFrame(rows, columns=header).fillna("")
+    return normalize_table(raw_df)
 
 
-def find_postcode_column(df: pd.DataFrame) -> str | None:
+def find_code_column(df: pd.DataFrame) -> str | None:
     candidates = [
+        "รหัส",
         "รหัสไปรษณีย์",
         "รหัส ปณ.",
         "รหัสที่ทำการ",
+        "code",
         "postcode",
         "postal_code",
         "zip",
@@ -71,7 +100,7 @@ def find_postcode_column(df: pd.DataFrame) -> str | None:
 def login_screen() -> None:
     st.title("เข้าสู่ระบบ — ข้อมูล ปณอ. แต่ละที่ทำการ")
     st.caption(
-        "Admin ใช้บัญชีผู้ดูแล | ที่ทำการใช้ Username เป็นรหัสไปรษณีย์ และ Password เป็น 1234"
+        "Admin ใช้บัญชีผู้ดูแล | ที่ทำการใช้ Username เป็นรหัสไปรษณีย์หรือรหัสที่ทำการ และ Password เป็น 1234"
     )
 
     with st.form("login_form"):
@@ -149,46 +178,36 @@ def main() -> None:
             )
     except Exception as exc:
         st.error(f"ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: {exc}")
-        st.info(
-            "ตรวจสอบว่าชีตเปิดสิทธิ์ให้เข้าถึงได้ หรือตั้งค่า [gcp_service_account] ใน Streamlit Secrets แล้ว"
-        )
         return
 
     if df.empty:
         st.warning("ไม่พบข้อมูลใน Google Sheets")
         return
 
-    postcode_col = find_postcode_column(df)
-    if postcode_col is None:
-        st.error(
-            "ไม่พบคอลัมน์รหัสไปรษณีย์ในชีต (รองรับชื่อ: รหัสไปรษณีย์, รหัส ปณ., รหัสที่ทำการ, postcode)"
-        )
+    code_col = find_code_column(df)
+    if code_col is None:
+        st.error("ไม่พบคอลัมน์รหัสในชีต (รองรับ: รหัส, รหัสไปรษณีย์, รหัสที่ทำการ)")
         st.dataframe(df.head(5), use_container_width=True)
         return
 
-    df[postcode_col] = df[postcode_col].astype(str).str.strip()
+    df[code_col] = df[code_col].astype(str).str.strip()
 
     selected_code = "ทั้งหมด"
     if role == "admin":
-        postcodes = ["ทั้งหมด"] + sorted(
-            [p for p in df[postcode_col].unique() if p != ""]
-        )
-        selected_code = st.selectbox("กรองตามรหัสไปรษณีย์", postcodes)
-        view_df = (
-            df if selected_code == "ทั้งหมด" else df[df[postcode_col] == selected_code]
-        )
+        codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
+        selected_code = st.selectbox(f"กรองตาม {code_col}", codes)
+        view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
     else:
-        view_df = df[df[postcode_col] == user]
+        exact_match = df[df[code_col] == user]
+        prefix_match = df[df[code_col].str.startswith(user)]
+        view_df = exact_match if not exact_match.empty else prefix_match
         if view_df.empty:
-            st.warning(f"ไม่พบข้อมูลของรหัสไปรษณีย์ `{user}` ในชีต")
+            st.warning(f"ไม่พบข้อมูลของ `{user}` ในคอลัมน์ `{code_col}`")
             return
 
     col1, col2 = st.columns(2)
     col1.metric("จำนวนแถวที่แสดง", len(view_df))
-    col2.metric(
-        "รหัสไปรษณีย์ที่ดู",
-        selected_code if role == "admin" else user,
-    )
+    col2.metric("รหัสที่ดู", selected_code if role == "admin" else user)
 
     st.dataframe(view_df, use_container_width=True)
 
