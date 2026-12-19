@@ -1,6 +1,7 @@
 from html import escape
 from io import StringIO
 import re
+from urllib.parse import quote
 import pandas as pd
 import requests
 import streamlit as st
@@ -74,8 +75,6 @@ def load_sheet_via_csv(sheet_id: str, gid: str, cache_bust: int) -> pd.DataFrame
 
 @st.cache_data(show_spinner="กำลังดึงข้อมูลชีตรายชื่อที่ทำการ...")
 def load_lookup_via_csv(sheet_id: str, sheet_name: str, cache_bust: int) -> pd.DataFrame:
-    from urllib.parse import quote
-
     encoded_name = quote(sheet_name)
     url = (
         f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq"
@@ -114,6 +113,20 @@ def load_sheet_via_service_account(
     ]
     raw_df = pd.DataFrame(padded_rows, columns=header, dtype=str)
     return normalize_table(raw_df)
+
+
+def load_lookup_dataframe(
+    use_service_account: bool, lookup_sheet_name: str, cache_bust: int
+) -> tuple[pd.DataFrame, str]:
+    sheet_title = lookup_sheet_name.strip() or OFFICE_LOOKUP_SHEET
+    try:
+        if use_service_account:
+            df = load_sheet_via_service_account(SHEET_ID, sheet_title, cache_bust)
+        else:
+            df = load_lookup_via_csv(SHEET_ID, sheet_title, cache_bust)
+        return df, ""
+    except Exception as exc:
+        return pd.DataFrame(), str(exc)
 
 
 def find_code_column(df: pd.DataFrame) -> str | None:
@@ -155,25 +168,36 @@ def find_office_name_column(df: pd.DataFrame) -> str | None:
     return None
 
 
+def match_office_in_lookup(lookup_df: pd.DataFrame, user_code: str) -> tuple[bool, str, str]:
+    """คืนค่า (พบหรือไม่, รหัสที่ตรงในชีต, ชื่อที่ทำการ)"""
+    target = str(user_code).strip()
+    if lookup_df is None or lookup_df.empty or not target:
+        return False, target, ""
+
+    code_col = find_code_column(lookup_df) or lookup_df.columns[0]
+    name_col = find_office_name_column(lookup_df)
+    series = lookup_df[code_col].astype(str).str.strip()
+
+    exact = lookup_df[series == target]
+    if not exact.empty:
+        matched_code = str(exact.iloc[0][code_col]).strip()
+        office_name = (
+            str(exact.iloc[0][name_col]).strip()
+            if name_col and name_col != code_col
+            else ""
+        )
+        return True, matched_code, office_name
+
+    return False, target, ""
+
+
 def get_office_name_from_lookup(
     lookup_df: pd.DataFrame, user_code: str, fallback_df: pd.DataFrame
 ) -> str:
-    target = str(user_code).strip()
+    found, _, office_name = match_office_in_lookup(lookup_df, user_code)
+    if found and office_name:
+        return office_name
 
-    if lookup_df is not None and not lookup_df.empty:
-        code_col = find_code_column(lookup_df) or lookup_df.columns[0]
-        name_col = find_office_name_column(lookup_df)
-        if name_col and name_col != code_col:
-            series = lookup_df[code_col].astype(str).str.strip()
-            matched = lookup_df[series == target]
-            if matched.empty and target.isdigit() and len(target) == 5:
-                matched = lookup_df[series.str.startswith(target)]
-            if not matched.empty:
-                val = str(matched.iloc[0][name_col]).strip()
-                if val:
-                    return val
-
-    # สำรอง: หากไม่เจอในชีต "รหัสและที่ทำการ" ให้ลองดูจากตารางหลัก
     fb_name_col = find_office_name_column(fallback_df)
     if fb_name_col and not fallback_df.empty:
         val = str(fallback_df.iloc[0][fb_name_col]).strip()
@@ -448,20 +472,20 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         col_ui.markdown(card_html, unsafe_allow_html=True)
 
 
-def login_screen() -> None:
+def login_screen(use_service_account: bool, cache_bust: int) -> None:
     inject_styles(compact_table=True)
     _, center, _ = st.columns([1, 1.2, 1])
     with center:
         st.markdown('<div class="login-wrap">', unsafe_allow_html=True)
         st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="login-sub">ข้อมูล ปณอ. แต่ละที่ทำการ</div>',
+            '<div class="login-sub">ที่ทำการใช้รหัสตามชีต "รหัสและที่ทำการ" และ Password 1234</div>',
             unsafe_allow_html=True,
         )
 
         with st.form("login_form"):
-            username = st.text_input("Username", placeholder="รหัสไปรษณีย์ หรือ Admin").strip()
-            password = st.text_input("Password", type="password", placeholder="••••••••").strip()
+            username = st.text_input("Username", placeholder="เช่น 38000 หรือ 40110").strip()
+            password = st.text_input("Password", type="password", placeholder="1234").strip()
             submitted = st.form_submit_button("เข้าสู่ระบบ", use_container_width=True)
 
         st.markdown("</div>", unsafe_allow_html=True)
@@ -477,31 +501,52 @@ def login_screen() -> None:
 
     if username.lower() == admin_user.lower():
         if password == ADMIN_PASSWORD:
-            st.session_state["auth"] = {"role": "admin", "user": admin_user}
+            st.session_state["auth"] = {"role": "admin", "user": admin_user, "office_name": ""}
             st.rerun()
         else:
             st.error("รหัสผ่าน Admin ไม่ถูกต้อง (ต้องใช้ 1234)")
             return
 
-    if password == OFFICE_PASSWORD:
-        st.session_state["auth"] = {"role": "office", "user": username}
-        st.rerun()
-    else:
-        st.error("Username หรือ Password ไม่ถูกต้อง")
+    if password != OFFICE_PASSWORD:
+        st.error("Password ไม่ถูกต้อง (ต้องใช้ 1234)")
+        return
+
+    lookup_df, lookup_err = load_lookup_dataframe(
+        use_service_account, OFFICE_LOOKUP_SHEET, cache_bust
+    )
+    if lookup_err or lookup_df.empty:
+        st.error(
+            f'ไม่สามารถตรวจสอบรหัสที่ทำการจากชีต "{OFFICE_LOOKUP_SHEET}" ได้'
+            + (f": {lookup_err}" if lookup_err else "")
+        )
+        return
+
+    found, matched_code, office_name = match_office_in_lookup(lookup_df, username)
+    if not found:
+        st.error(f'ไม่พบรหัสที่ทำการ "{username}" ในชีต "{OFFICE_LOOKUP_SHEET}"')
+        return
+
+    st.session_state["auth"] = {
+        "role": "office",
+        "user": matched_code,
+        "office_name": office_name,
+    }
+    st.rerun()
 
 
 def main() -> None:
     if "cache_bust" not in st.session_state:
         st.session_state["cache_bust"] = 0
 
+    use_service_account = "gcp_service_account" in st.secrets
+
     if "auth" not in st.session_state:
-        login_screen()
+        login_screen(use_service_account, st.session_state["cache_bust"])
         return
 
     auth = st.session_state["auth"]
     role = auth["role"]
     user = auth["user"]
-    use_service_account = "gcp_service_account" in st.secrets
 
     with st.sidebar:
         st.markdown(f"**ผู้ใช้งาน:** `{user}`")
@@ -550,22 +595,13 @@ def main() -> None:
             df = load_sheet_via_service_account(
                 SHEET_ID, worksheet_name, st.session_state["cache_bust"]
             )
-            try:
-                lookup_df = load_sheet_via_service_account(
-                    SHEET_ID, lookup_sheet_name, st.session_state["cache_bust"]
-                )
-            except Exception:
-                lookup_df = pd.DataFrame()
         else:
             df = load_sheet_via_csv(
                 SHEET_ID, gid, st.session_state["cache_bust"]
             )
-            try:
-                lookup_df = load_lookup_via_csv(
-                    SHEET_ID, lookup_sheet_name, st.session_state["cache_bust"]
-                )
-            except Exception:
-                lookup_df = pd.DataFrame()
+        lookup_df, _ = load_lookup_dataframe(
+            use_service_account, lookup_sheet_name, st.session_state["cache_bust"]
+        )
     except Exception as exc:
         st.error(f"ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: {exc}")
         return
@@ -600,11 +636,23 @@ def main() -> None:
         with top_right:
             render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
     else:
-        view_df = filter_office_rows(df, code_col, user)
-        viewed_label = user
-        office_name = get_office_name_from_lookup(lookup_df, user, view_df)
+        found, matched_code, cached_name = match_office_in_lookup(lookup_df, user)
+        if not lookup_df.empty and not found:
+            st.error(
+                f'ไม่พบรหัสที่ทำการ `{user}` ในชีต `{lookup_sheet_name}` แล้ว กรุณาติดต่อผู้ดูแลระบบ'
+            )
+            return
+
+        active_code = matched_code if found else user
+        view_df = filter_office_rows(df, code_col, active_code)
+        viewed_label = active_code
+        office_name = get_office_name_from_lookup(lookup_df, active_code, view_df) or str(
+            auth.get("office_name", "")
+        ).strip()
         badge_text = (
-            f"{escape(office_name)} ({escape(user)})" if office_name else f"รหัส {escape(user)}"
+            f"{escape(office_name)} ({escape(active_code)})"
+            if office_name
+            else f"รหัส {escape(active_code)}"
         )
         st.markdown(
             f'<div class="app-header">'
@@ -614,7 +662,7 @@ def main() -> None:
             unsafe_allow_html=True,
         )
         if view_df.empty:
-            st.warning(f"ไม่พบข้อมูลของที่ทำการ `{user}` ในคอลัมน์ `{code_col}`")
+            st.warning(f"ไม่พบข้อมูลของที่ทำการ `{active_code}` ในคอลัมน์ `{code_col}`")
             return
         render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
 
