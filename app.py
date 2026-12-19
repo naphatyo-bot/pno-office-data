@@ -7,6 +7,7 @@ import streamlit as st
 
 SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
+OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
@@ -71,6 +72,23 @@ def load_sheet_via_csv(sheet_id: str, gid: str, cache_bust: int) -> pd.DataFrame
     return normalize_table(raw_df)
 
 
+@st.cache_data(show_spinner="กำลังดึงข้อมูลชีตรายชื่อที่ทำการ...")
+def load_lookup_via_csv(sheet_id: str, sheet_name: str, cache_bust: int) -> pd.DataFrame:
+    from urllib.parse import quote
+
+    encoded_name = quote(sheet_name)
+    url = (
+        f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq"
+        f"?tqx=out:csv&sheet={encoded_name}&v={cache_bust}"
+    )
+    resp = requests.get(url, timeout=20)
+    resp.raise_for_status()
+    resp.encoding = "utf-8"
+
+    raw_df = pd.read_csv(StringIO(resp.text), dtype=str, keep_default_na=False)
+    return normalize_table(raw_df)
+
+
 @st.cache_data(show_spinner="กำลังดึงข้อมูลผ่าน Service Account...")
 def load_sheet_via_service_account(
     sheet_id: str, worksheet_name: str, cache_bust: int
@@ -115,6 +133,53 @@ def find_code_column(df: pd.DataFrame) -> str | None:
         if found is not None:
             return found
     return None
+
+
+def find_office_name_column(df: pd.DataFrame) -> str | None:
+    priority_candidates = [
+        "ชื่อที่ทำการ",
+        "ที่ทำการ",
+        "ชื่อ ปณอ.",
+        "ปณอ.",
+        "ชื่อหน่วยงาน",
+        "office_name",
+        "name",
+    ]
+    col_map = {str(c).strip().lower(): c for c in df.columns}
+    for candidate in priority_candidates:
+        found = col_map.get(candidate.lower())
+        if found is not None:
+            return found
+    if len(df.columns) >= 2:
+        return df.columns[1]
+    return None
+
+
+def get_office_name_from_lookup(
+    lookup_df: pd.DataFrame, user_code: str, fallback_df: pd.DataFrame
+) -> str:
+    target = str(user_code).strip()
+
+    if lookup_df is not None and not lookup_df.empty:
+        code_col = find_code_column(lookup_df) or lookup_df.columns[0]
+        name_col = find_office_name_column(lookup_df)
+        if name_col and name_col != code_col:
+            series = lookup_df[code_col].astype(str).str.strip()
+            matched = lookup_df[series == target]
+            if matched.empty and target.isdigit() and len(target) == 5:
+                matched = lookup_df[series.str.startswith(target)]
+            if not matched.empty:
+                val = str(matched.iloc[0][name_col]).strip()
+                if val:
+                    return val
+
+    # สำรอง: หากไม่เจอในชีต "รหัสและที่ทำการ" ให้ลองดูจากตารางหลัก
+    fb_name_col = find_office_name_column(fallback_df)
+    if fb_name_col and not fallback_df.empty:
+        val = str(fallback_df.iloc[0][fb_name_col]).strip()
+        if val:
+            return val
+    return ""
 
 
 def filter_office_rows(df: pd.DataFrame, code_col: str, user_code: str) -> pd.DataFrame:
@@ -201,79 +266,147 @@ def inject_styles(compact_table: bool) -> None:
 
     st.markdown(
         f"""
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
         <style>
+            html, body, [class*="css"], .stMarkdown, .stTextInput, .stSelectbox, button {{
+                font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important;
+            }}
             .block-container {{
-                padding-top: 1.15rem !important;
-                padding-bottom: 1.25rem !important;
+                padding-top: 1.05rem !important;
+                padding-bottom: 1.2rem !important;
                 padding-left: 1.25rem !important;
                 padding-right: 1.25rem !important;
                 max-width: 100% !important;
             }}
+            .app-header {{
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 10px;
+                margin-bottom: 10px;
+            }}
+            .app-title {{
+                font-size: 1.48rem !important;
+                font-weight: 600 !important;
+                color: #0f172a;
+                margin: 0 !important;
+                letter-spacing: -0.01em;
+            }}
+            .office-badge {{
+                display: inline-flex;
+                align-items: center;
+                padding: 3px 11px;
+                border-radius: 999px;
+                font-size: 0.84rem;
+                font-weight: 500;
+                background: #eef4ff;
+                color: #1d4ed8;
+                border: 1px solid #bfdbfe;
+            }}
+            .kpi-card {{
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 11px;
+                padding: 9px 13px;
+                margin-bottom: 8px;
+            }}
+            .kpi-label {{
+                font-size: 0.75rem;
+                font-weight: 500;
+                color: #64748b;
+                margin-bottom: 2px;
+            }}
+            .kpi-value {{
+                font-size: 1.15rem;
+                font-weight: 600;
+                color: #0f172a;
+                line-height: 1.25;
+            }}
             .pastel-card {{
-                border-radius: 14px;
-                padding: 14px 16px;
+                border-radius: 13px;
+                padding: 13px 15px;
                 border: 1px solid rgba(15, 23, 42, 0.06);
-                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
                 margin-bottom: 10px;
             }}
             .pastel-blue {{
-                background: linear-gradient(135deg, #e8f3ff 0%, #f4f9ff 100%);
-                border-left: 5px solid #7ab8f5;
+                background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%);
+                border-left: 4px solid #7ab8f5;
             }}
             .pastel-mint {{
-                background: linear-gradient(135deg, #e6f7ef 0%, #f3fbf7 100%);
-                border-left: 5px solid #6ec8a2;
+                background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%);
+                border-left: 4px solid #6ec8a2;
             }}
             .pastel-peach {{
-                background: linear-gradient(135deg, #fff0e5 0%, #fff8f3 100%);
-                border-left: 5px solid #f2a972;
+                background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%);
+                border-left: 4px solid #f2a972;
             }}
             .pastel-lavender {{
-                background: linear-gradient(135deg, #f1ebff 0%, #f8f5ff 100%);
-                border-left: 5px solid #a98ef0;
+                background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%);
+                border-left: 4px solid #a98ef0;
             }}
             .pastel-label {{
-                font-size: 0.84rem;
-                font-weight: 600;
+                font-size: 0.81rem;
+                font-weight: 500;
                 color: #334155;
-                margin-bottom: 4px;
+                margin-bottom: 3px;
             }}
             .pastel-value {{
-                font-size: 1.45rem;
-                font-weight: 700;
+                font-size: 1.32rem;
+                font-weight: 600;
                 color: #0f172a;
                 line-height: 1.2;
             }}
             .pastel-sub {{
-                font-size: 0.74rem;
+                font-size: 0.72rem;
                 color: #64748b;
-                margin-top: 4px;
+                margin-top: 3px;
             }}
             .login-wrap {{
-                max-width: 400px;
+                max-width: 390px;
                 margin: 48px auto 0 auto;
                 padding: 24px 28px;
-                border: 1px solid rgba(49, 51, 63, 0.16);
+                border: 1px solid rgba(49, 51, 63, 0.14);
                 border-radius: 14px;
-                background: rgba(255, 255, 255, 0.9);
+                background: rgba(255, 255, 255, 0.94);
             }}
             .login-title {{
-                font-size: 1.45rem;
-                font-weight: 700;
+                font-size: 1.32rem;
+                font-weight: 600;
                 margin-bottom: 4px;
                 text-align: center;
+                color: #0f172a;
             }}
             .login-sub {{
-                font-size: 0.86rem;
-                color: #5f6672;
+                font-size: 0.82rem;
+                color: #64748b;
                 text-align: center;
-                margin-bottom: 18px;
+                margin-bottom: 16px;
             }}
             {table_css}
         </style>
         """,
         unsafe_allow_html=True,
     )
+
+
+def render_kpi_cards(row_count: int, col_count: int, code_label: str, code_value: str) -> None:
+    items = [
+        ("จำนวนแถว", f"{row_count:,}"),
+        ("จำนวนคอลัมน์", f"{col_count:,}"),
+        (code_label, code_value),
+    ]
+    cols = st.columns(3)
+    for col_ui, (label, val) in zip(cols, items):
+        html = (
+            f'<div class="kpi-card">'
+            f'<div class="kpi-label">{escape(label)}</div>'
+            f'<div class="kpi-value">{escape(val)}</div>'
+            f"</div>"
+        )
+        col_ui.markdown(html, unsafe_allow_html=True)
 
 
 def render_summary_cards(df: pd.DataFrame) -> None:
@@ -379,22 +512,28 @@ def main() -> None:
 
         gid = DEFAULT_GID
         worksheet_name = ""
+        lookup_sheet_name = OFFICE_LOOKUP_SHEET
 
         if role == "admin":
             st.divider()
             st.subheader("จัดการข้อมูล (Admin)")
             gid = (
-                st.text_input("GID ของชีต", value=DEFAULT_GID).strip()
+                st.text_input("GID ของชีตหลัก", value=DEFAULT_GID).strip()
                 or DEFAULT_GID
+            )
+            lookup_sheet_name = (
+                st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=OFFICE_LOOKUP_SHEET).strip()
+                or OFFICE_LOOKUP_SHEET
             )
             if use_service_account:
                 worksheet_name = st.text_input(
-                    "ชื่อแท็บ (ถ้าใช้ Service Account)", value=""
+                    "ชื่อแท็บหลัก (Service Account)", value=""
                 ).strip()
 
             if st.button("อัปเดตข้อมูลจาก Google Sheets ตอนนี้", type="primary"):
                 st.session_state["cache_bust"] += 1
                 load_sheet_via_csv.clear()
+                load_lookup_via_csv.clear()
                 if use_service_account:
                     load_sheet_via_service_account.clear()
                 st.rerun()
@@ -405,17 +544,28 @@ def main() -> None:
             st.rerun()
 
     inject_styles(compact_table=compact_table)
-    st.title("ข้อมูล ปณอ. แต่ละที่ทำการ")
 
     try:
         if use_service_account:
             df = load_sheet_via_service_account(
                 SHEET_ID, worksheet_name, st.session_state["cache_bust"]
             )
+            try:
+                lookup_df = load_sheet_via_service_account(
+                    SHEET_ID, lookup_sheet_name, st.session_state["cache_bust"]
+                )
+            except Exception:
+                lookup_df = pd.DataFrame()
         else:
             df = load_sheet_via_csv(
                 SHEET_ID, gid, st.session_state["cache_bust"]
             )
+            try:
+                lookup_df = load_lookup_via_csv(
+                    SHEET_ID, lookup_sheet_name, st.session_state["cache_bust"]
+                )
+            except Exception:
+                lookup_df = pd.DataFrame()
     except Exception as exc:
         st.error(f"ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: {exc}")
         return
@@ -437,6 +587,10 @@ def main() -> None:
     df[code_col] = df[code_col].astype(str).str.strip()
 
     if role == "admin":
+        st.markdown(
+            '<div class="app-header"><h1 class="app-title">ข้อมูล ปณอ. แต่ละที่ทำการ</h1></div>',
+            unsafe_allow_html=True,
+        )
         top_left, top_right = st.columns([2, 3])
         with top_left:
             codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
@@ -444,20 +598,25 @@ def main() -> None:
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
         viewed_label = selected_code
         with top_right:
-            m1, m2, m3 = st.columns(3)
-            m1.metric("จำนวนแถว", len(view_df))
-            m2.metric("จำนวนคอลัมน์", len(view_df.columns))
-            m3.metric(f"{code_col}", viewed_label)
+            render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
     else:
         view_df = filter_office_rows(df, code_col, user)
         viewed_label = user
+        office_name = get_office_name_from_lookup(lookup_df, user, view_df)
+        badge_text = (
+            f"{escape(office_name)} ({escape(user)})" if office_name else f"รหัส {escape(user)}"
+        )
+        st.markdown(
+            f'<div class="app-header">'
+            f'<h1 class="app-title">ข้อมูล ปณอ.</h1>'
+            f'<span class="office-badge">{badge_text}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
         if view_df.empty:
             st.warning(f"ไม่พบข้อมูลของที่ทำการ `{user}` ในคอลัมน์ `{code_col}`")
             return
-        m1, m2, m3 = st.columns(3)
-        m1.metric("จำนวนแถว", len(view_df))
-        m2.metric("จำนวนคอลัมน์", len(view_df.columns))
-        m3.metric(f"{code_col}", viewed_label)
+        render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
 
     render_summary_cards(view_df)
 
