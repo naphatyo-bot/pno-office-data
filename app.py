@@ -6,6 +6,11 @@ import pandas as pd
 import requests
 import streamlit as st
 
+try:
+    import altair as alt
+except Exception:  # pragma: no cover
+    alt = None
+
 SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
 OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
@@ -21,7 +26,7 @@ PROVINCE_PREFIX_MAP: dict[str, str] = {
     "42": "เลย",
     "43": "หนองคาย",
     "44": "มหาสารคาม",
-    "45": "ร้อยเอ็ด",
+    "46": "กาฬสินธุ์",
 }
 
 SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
@@ -584,15 +589,15 @@ def inject_styles(compact_table: bool) -> None:
                 background: #ffffff;
                 border: 1.5px solid #e2e8f0;
                 border-radius: 13px;
-                padding: 12px 14px;
+                padding: 10px 14px 6px 14px;
                 margin-bottom: 10px;
                 box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
             }}
             .chart-title {{
-                font-size: 0.94rem;
+                font-size: 0.92rem;
                 font-weight: 700;
                 color: #1e293b;
-                margin-bottom: 6px;
+                margin-bottom: 4px;
             }}
             .login-title {{
                 font-size: 1.35rem;
@@ -631,6 +636,46 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         col_ui.markdown(card_html, unsafe_allow_html=True)
 
 
+def _render_horizontal_province_chart(
+    prov_df: pd.DataFrame, metric_label: str, bar_color: str
+) -> None:
+    plot_df = prov_df[["จังหวัด", metric_label]].copy()
+    plot_df[metric_label] = pd.to_numeric(plot_df[metric_label], errors="coerce").fillna(0.0)
+    province_order = plot_df.sort_values(metric_label, ascending=False)["จังหวัด"].tolist()
+
+    if alt is not None:
+        base = alt.Chart(plot_df).encode(
+            y=alt.Y(
+                "จังหวัด:N",
+                sort=province_order,
+                title=None,
+                axis=alt.Axis(labelAngle=0, labelLimit=180, labelFontSize=12),
+            ),
+            x=alt.X(
+                f"{metric_label}:Q",
+                title="บาท",
+                axis=alt.Axis(format=",.0f", labelAngle=0, tickCount=4),
+            ),
+            tooltip=[
+                alt.Tooltip("จังหวัด:N", title="จังหวัด"),
+                alt.Tooltip(f"{metric_label}:Q", title=metric_label, format=",.2f"),
+            ],
+        )
+        bars = base.mark_bar(color=bar_color, cornerRadiusEnd=4, height=20)
+        labels = base.mark_text(
+            align="left",
+            baseline="middle",
+            dx=5,
+            fontSize=11,
+            color="#0f172a",
+        ).encode(text=alt.Text(f"{metric_label}:Q", format=",.0f"))
+
+        chart = (bars + labels).properties(height=275)
+        st.altair_chart(chart, use_container_width=True)
+    else:
+        st.bar_chart(plot_df.set_index("จังหวัด")[[metric_label]], horizontal=True, height=275)
+
+
 def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
     with st.container():
         st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
@@ -657,19 +702,27 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
         st.info("ไม่พบข้อมูลสำหรับสรุปรายจังหวัด")
         return
 
-    c_left, c_right = st.columns(2)
-    with c_left:
-        st.markdown('<div class="chart-card"><div class="chart-title">รวมทั้งหมดแยกตามจังหวัด (บาท)</div>', unsafe_allow_html=True)
-        chart_total = prov_df.set_index("จังหวัด")[["รวมทั้งหมด"]]
-        st.bar_chart(chart_total, height=290)
-        st.markdown("</div>", unsafe_allow_html=True)
+    chart_colors = {
+        "pastel-blue": "#60a5fa",
+        "pastel-mint": "#34d399",
+        "pastel-peach": "#fb923c",
+        "pastel-lavender": "#a78bfa",
+    }
 
-    with c_right:
-        st.markdown('<div class="chart-card"><div class="chart-title">เปรียบเทียบ 4 รายการแยกตามจังหวัด (บาท)</div>', unsafe_allow_html=True)
-        metric_cols = [spec[0] for spec in SUMMARY_SPECS]
-        chart_breakdown = prov_df.set_index("จังหวัด")[metric_cols]
-        st.bar_chart(chart_breakdown, height=290)
-        st.markdown("</div>", unsafe_allow_html=True)
+    row1_left, row1_right = st.columns(2)
+    row2_left, row2_right = st.columns(2)
+    chart_slots = [row1_left, row1_right, row2_left, row2_right]
+
+    for slot, (label, _, theme, _) in zip(chart_slots, SUMMARY_SPECS):
+        with slot:
+            st.markdown(
+                f'<div class="chart-card"><div class="chart-title">{escape(label)} (บาท)</div>',
+                unsafe_allow_html=True,
+            )
+            _render_horizontal_province_chart(
+                prov_df, label, chart_colors.get(theme, "#60a5fa")
+            )
+            st.markdown("</div>", unsafe_allow_html=True)
 
     display_df = prov_df.copy()
     for col in ["จำนวนแถว"] + [spec[0] for spec in SUMMARY_SPECS] + ["รวมทั้งหมด"]:
@@ -680,7 +733,7 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
     st.dataframe(display_df, width="stretch", hide_index=True, height=340)
     st.caption(
         f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
-        "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 45=ร้อยเอ็ด)"
+        "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 46=กาฬสินธุ์)"
     )
 
 
