@@ -29,6 +29,18 @@ PROVINCE_PREFIX_MAP: dict[str, str] = {
     "46": "กาฬสินธุ์",
 }
 
+PROVINCE_PASTEL_COLORS: dict[str, str] = {
+    "บึงกาฬ": "#eef6ff",
+    "หนองบัวลำภู": "#eefbf4",
+    "ขอนแก่น": "#fff4eb",
+    "อุดรธานี": "#f4efff",
+    "เลย": "#fff0f6",
+    "หนองคาย": "#eefbfa",
+    "มหาสารคาม": "#fef9e7",
+    "กาฬสินธุ์": "#f2f4ff",
+    "อื่นๆ": "#f8fafc",
+}
+
 SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
     ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue", "บาท"),
     ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint", "บาท"),
@@ -617,6 +629,10 @@ def inject_styles(compact_table: bool) -> None:
                 background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%);
                 border-left: 4px solid #a78bfa;
             }}
+            .chart-header-rose {{
+                background: linear-gradient(90deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
+                border-left: 4px solid #c084fc;
+            }}
             .chart-body {{
                 padding: 8px 12px 4px 12px;
             }}
@@ -658,16 +674,26 @@ def render_summary_cards(df: pd.DataFrame) -> None:
 
 
 def _render_horizontal_province_chart(
-    prov_df: pd.DataFrame, metric_label: str, bar_color: str
+    prov_df: pd.DataFrame,
+    metric_label: str,
+    bar_color: str,
+    height: int = 275,
+    bar_size: int = 20,
 ) -> None:
-    raw_series = prov_df[metric_label] if metric_label in prov_df.columns else pd.Series(0.0, index=prov_df.index)
+    raw_series = (
+        prov_df[metric_label]
+        if metric_label in prov_df.columns
+        else pd.Series(0.0, index=prov_df.index)
+    )
     plot_df = pd.DataFrame(
         {
             "จังหวัด": prov_df["จังหวัด"].astype(str),
             "มูลค่า": raw_series.map(_extract_number_from_value).astype(float),
         }
     )
-    province_order = plot_df.sort_values("มูลค่า", ascending=False)["จังหวัด"].tolist()
+    province_order = (
+        plot_df.sort_values("มูลค่า", ascending=False)["จังหวัด"].tolist()
+    )
 
     if alt is not None:
         base = alt.Chart(plot_df).encode(
@@ -680,14 +706,14 @@ def _render_horizontal_province_chart(
             x=alt.X(
                 "มูลค่า:Q",
                 title="บาท",
-                axis=alt.Axis(format=",.0f", labelAngle=0, tickCount=4),
+                axis=alt.Axis(format=",.0f", labelAngle=0, tickCount=5),
             ),
             tooltip=[
                 alt.Tooltip("จังหวัด:N", title="จังหวัด"),
                 alt.Tooltip("มูลค่า:Q", title=metric_label, format=",.2f"),
             ],
         )
-        bars = base.mark_bar(color=bar_color, cornerRadiusEnd=4, height=20)
+        bars = base.mark_bar(color=bar_color, cornerRadiusEnd=4, height=bar_size)
         labels = base.mark_text(
             align="left",
             baseline="middle",
@@ -696,16 +722,44 @@ def _render_horizontal_province_chart(
             color="#0f172a",
         ).encode(text=alt.Text("มูลค่า:Q", format=",.0f"))
 
-        chart = (bars + labels).properties(height=275)
+        chart = (bars + labels).properties(height=height)
         st.altair_chart(chart, width="stretch")
     else:
-        st.bar_chart(plot_df.set_index("จังหวัด")[["มูลค่า"]], horizontal=True, height=275)
+        st.bar_chart(
+            plot_df.set_index("จังหวัด")[["มูลค่า"]],
+            horizontal=True,
+            height=height,
+        )
+
+
+def _format_number_cell(val: object) -> str:
+    num = float(val)
+    return f"{num:,.0f}" if num.is_integer() else f"{num:,.2f}"
+
+
+def _style_province_table(prov_df: pd.DataFrame):
+    ordered_df = prov_df.sort_values("รวมทั้งหมด", ascending=False).reset_index(
+        drop=True
+    )
+
+    def _row_bg(row: pd.Series) -> list[str]:
+        prov = str(row.get("จังหวัด", "")).strip()
+        bg = PROVINCE_PASTEL_COLORS.get(prov, "#ffffff")
+        style = f"background-color: {bg}; color: #0f172a;"
+        return [style] * len(row)
+
+    num_cols = ["จำนวนแถว"] + [spec[0] for spec in SUMMARY_SPECS] + ["รวมทั้งหมด"]
+    format_map = {col: _format_number_cell for col in num_cols if col in ordered_df.columns}
+
+    return ordered_df.style.apply(_row_bg, axis=1).format(format_map)
 
 
 def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
     with st.container():
         st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-        d_left, d_back, d_out = st.columns([4.8, 0.85, 0.75], vertical_alignment="center")
+        d_left, d_back, d_out = st.columns(
+            [4.8, 0.85, 0.75], vertical_alignment="center"
+        )
         with d_left:
             st.markdown(
                 '<div class="admin-title">แดชบอร์ดสรุปข้อมูล ปณอ. 8 จังหวัด</div>',
@@ -740,7 +794,9 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
     chart_slots = [row1_left, row1_right, row2_left, row2_right]
 
     for slot, (label, _, theme, _) in zip(chart_slots, SUMMARY_SPECS):
-        bar_color, header_cls = chart_styles.get(theme, ("#60a5fa", "chart-header-blue"))
+        bar_color, header_cls = chart_styles.get(
+            theme, ("#60a5fa", "chart-header-blue")
+        )
         with slot:
             st.markdown(
                 f'<div class="chart-card">'
@@ -751,13 +807,24 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
             _render_horizontal_province_chart(prov_df, label, bar_color)
             st.markdown("</div></div>", unsafe_allow_html=True)
 
-    display_df = prov_df.copy()
-    for col in ["จำนวนแถว"] + [spec[0] for spec in SUMMARY_SPECS] + ["รวมทั้งหมด"]:
-        display_df[col] = display_df[col].map(
-            lambda v: f"{float(v):,.0f}" if float(v).is_integer() else f"{float(v):,.2f}"
-        )
+    # กราฟที่ 5: รวมทั้งหมดแยกตามจังหวัด เรียงจากมากไปน้อย วางไว้เหนือตาราง
+    st.markdown(
+        '<div class="chart-card">'
+        '<div class="chart-header chart-header-rose">อันดับรวมทั้งหมดแต่ละจังหวัด (มากไปน้อย · บาท)</div>'
+        '<div class="chart-body">',
+        unsafe_allow_html=True,
+    )
+    _render_horizontal_province_chart(
+        prov_df,
+        "รวมทั้งหมด",
+        "#8b5cf6",
+        height=310,
+        bar_size=22,
+    )
+    st.markdown("</div></div>", unsafe_allow_html=True)
 
-    st.dataframe(display_df, width="stretch", hide_index=True, height=340)
+    styled_table = _style_province_table(prov_df)
+    st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
     st.caption(
         f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
         "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 46=กาฬสินธุ์)"
