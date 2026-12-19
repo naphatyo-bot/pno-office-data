@@ -1,4 +1,5 @@
 from io import StringIO
+import re
 import pandas as pd
 import requests
 import streamlit as st
@@ -129,35 +130,212 @@ def filter_office_rows(df: pd.DataFrame, code_col: str, user_code: str) -> pd.Da
     return df.iloc[0:0]
 
 
-def login_screen() -> None:
-    st.markdown(
+def _simplify_col_name(name: str) -> str:
+    return re.sub(r"[\s\(\)\[\]\.\-_]+", "", str(name).lower())
+
+
+def find_matching_column(df: pd.DataFrame, keywords: list[str]) -> str | None:
+    simplified_cols = [(c, _simplify_col_name(c)) for c in df.columns]
+    for kw in keywords:
+        skw = _simplify_col_name(kw)
+        for orig, s in simplified_cols:
+            if s == skw:
+                return orig
+    for kw in keywords:
+        skw = _simplify_col_name(kw)
+        for orig, s in simplified_cols:
+            if skw and skw in s:
+                return orig
+    return None
+
+
+def _extract_number_from_value(val: object) -> float:
+    if val is None:
+        return 0.0
+    text = str(val).strip()
+    if not text:
+        return 0.0
+
+    direct = re.sub(r"[,\sบาท]+", "", text)
+    try:
+        return float(direct)
+    except ValueError:
+        pass
+
+    matches = re.findall(r"-?\d+(?:,\d{3})*(?:\.\d+)?", text)
+    if not matches:
+        return 0.0
+
+    nums = [float(m.replace(",", "")) for m in matches]
+    if len(nums) == 1:
+        return nums[0]
+    return sum(nums) / len(nums)
+
+
+def sum_column(df: pd.DataFrame, col_name: str | None) -> float:
+    if not col_name or col_name not in df.columns or df.empty:
+        return 0.0
+    return float(df[col_name].map(_extract_number_from_value).sum())
+
+
+def inject_styles(compact_table: bool) -> None:
+    table_css = (
         """
+        [data-testid="stDataFrame"] th,
+        [data-testid="stDataFrame"] td {
+            font-size: 11.5px !important;
+            padding: 3px 6px !important;
+            white-space: nowrap !important;
+        }
+        """
+        if compact_table
+        else """
+        [data-testid="stDataFrame"] th,
+        [data-testid="stDataFrame"] td {
+            font-size: 13px !important;
+            padding: 6px 10px !important;
+        }
+        """
+    )
+
+    st.markdown(
+        f"""
         <style>
-            .login-wrap {
+            .block-container {{
+                padding-top: 1.15rem !important;
+                padding-bottom: 1.25rem !important;
+                padding-left: 1.25rem !important;
+                padding-right: 1.25rem !important;
+                max-width: 100% !important;
+            }}
+            .pastel-grid {{
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 12px;
+                margin: 8px 0 14px 0;
+            }}
+            @media (max-width: 900px) {{
+                .pastel-grid {{
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }}
+            }}
+            .pastel-card {{
+                border-radius: 14px;
+                padding: 14px 16px;
+                border: 1px solid rgba(15, 23, 42, 0.06);
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            }}
+            .pastel-blue {{
+                background: linear-gradient(135deg, #e8f3ff 0%, #f4f9ff 100%);
+                border-left: 5px solid #7ab8f5;
+            }}
+            .pastel-mint {{
+                background: linear-gradient(135deg, #e6f7ef 0%, #f3fbf7 100%);
+                border-left: 5px solid #6ec8a2;
+            }}
+            .pastel-peach {{
+                background: linear-gradient(135deg, #fff0e5 0%, #fff8f3 100%);
+                border-left: 5px solid #f2a972;
+            }}
+            .pastel-lavender {{
+                background: linear-gradient(135deg, #f1ebff 0%, #f8f5ff 100%);
+                border-left: 5px solid #a98ef0;
+            }}
+            .pastel-label {{
+                font-size: 0.84rem;
+                font-weight: 600;
+                color: #334155;
+                margin-bottom: 4px;
+            }}
+            .pastel-value {{
+                font-size: 1.45rem;
+                font-weight: 700;
+                color: #0f172a;
+                line-height: 1.2;
+            }}
+            .pastel-sub {{
+                font-size: 0.74rem;
+                color: #64748b;
+                margin-top: 4px;
+            }}
+            .login-wrap {{
                 max-width: 400px;
                 margin: 48px auto 0 auto;
                 padding: 24px 28px;
                 border: 1px solid rgba(49, 51, 63, 0.16);
                 border-radius: 14px;
-                background: rgba(255, 255, 255, 0.85);
-            }
-            .login-title {
+                background: rgba(255, 255, 255, 0.9);
+            }}
+            .login-title {{
                 font-size: 1.45rem;
                 font-weight: 700;
                 margin-bottom: 4px;
                 text-align: center;
-            }
-            .login-sub {
+            }}
+            .login-sub {{
                 font-size: 0.86rem;
                 color: #5f6672;
                 text-align: center;
                 margin-bottom: 18px;
-            }
+            }}
+            {table_css}
         </style>
         """,
         unsafe_allow_html=True,
     )
 
+
+def render_summary_cards(df: pd.DataFrame) -> None:
+    specs = [
+        (
+            "ค่าบำเหน็จ",
+            ["ค่าบำเหน็จ", "บำเหน็จ"],
+            "pastel-blue",
+        ),
+        (
+            "ค่าตอบแทนพิเศษ",
+            ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"],
+            "pastel-mint",
+        ),
+        (
+            "ค่าขนส่งถุง(รถยนต์)",
+            ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ขนส่งถุงรถยนต์"],
+            "pastel-peach",
+        ),
+        (
+            "ค่า ผช.ต่อเดือน(ประมาณ)",
+            [
+                "ค่า ผช.ต่อเดือน(ประมาณ)",
+                "ค่า ผช.ต่อเดือน (ประมาณ)",
+                "ผช.ต่อเดือน",
+                "ค่า ผช.นำจ่าย",
+                "ผช.นำจ่าย",
+            ],
+            "pastel-lavender",
+        ),
+    ]
+
+    cards_html = ['<div class="pastel-grid">']
+    for label, keywords, theme in specs:
+        matched_col = find_matching_column(df, keywords)
+        total = sum_column(df, matched_col)
+        formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
+        sub = f"คอลัมน์: {matched_col}" if matched_col else "ไม่พบคอลัมน์ในชีต"
+        cards_html.append(
+            f"""
+            <div class="pastel-card {theme}">
+                <div class="pastel-label">{label}</div>
+                <div class="pastel-value">{formatted}</div>
+                <div class="pastel-sub">{sub}</div>
+            </div>
+            """
+        )
+    cards_html.append("</div>")
+    st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+
+def login_screen() -> None:
+    inject_styles(compact_table=True)
     _, center, _ = st.columns([1, 1.2, 1])
     with center:
         st.markdown('<div class="login-wrap">', unsafe_allow_html=True)
@@ -216,6 +394,7 @@ def main() -> None:
         st.markdown(
             f"**สิทธิ์:** `{'Admin (ดูได้ทั้งหมด)' if role == 'admin' else 'ที่ทำการ (เฉพาะของตนเอง)'}`"
         )
+        compact_table = st.toggle("บีบตารางแนวนอนสุด", value=True)
 
         gid = DEFAULT_GID
         worksheet_name = ""
@@ -244,6 +423,7 @@ def main() -> None:
             st.session_state.pop("auth", None)
             st.rerun()
 
+    inject_styles(compact_table=compact_table)
     st.title("ข้อมูล ปณอ. แต่ละที่ทำการ")
 
     try:
@@ -270,29 +450,47 @@ def main() -> None:
         )
         if role == "admin":
             st.caption(f"คอลัมน์ที่พบ: {list(df.columns)}")
-            st.dataframe(df.head(5), use_container_width=True)
+            st.dataframe(df.head(5), use_container_width=True, hide_index=True)
         return
 
     df[code_col] = df[code_col].astype(str).str.strip()
 
     if role == "admin":
-        codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
-        selected_code = st.selectbox(f"กรองตาม {code_col} (เฉพาะ Admin)", codes)
+        top_left, top_right = st.columns([2, 3])
+        with top_left:
+            codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
+            selected_code = st.selectbox(f"กรองตาม {code_col} (เฉพาะ Admin)", codes)
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
         viewed_label = selected_code
+        with top_right:
+            m1, m2, m3 = st.columns(3)
+            m1.metric("จำนวนแถว", len(view_df))
+            m2.metric("จำนวนคอลัมน์", len(view_df.columns))
+            m3.metric(f"{code_col}", viewed_label)
     else:
         view_df = filter_office_rows(df, code_col, user)
         viewed_label = user
         if view_df.empty:
             st.warning(f"ไม่พบข้อมูลของที่ทำการ `{user}` ในคอลัมน์ `{code_col}`")
             return
+        m1, m2, m3 = st.columns(3)
+        m1.metric("จำนวนแถว", len(view_df))
+        m2.metric("จำนวนคอลัมน์", len(view_df.columns))
+        m3.metric(f"{code_col}", viewed_label)
 
-    col1, col2, col3 = st.columns(3)
-    col1.metric("จำนวนแถวที่แสดง", len(view_df))
-    col2.metric("จำนวนคอลัมน์", len(view_df.columns))
-    col3.metric(f"{code_col} ที่ดู", viewed_label)
+    render_summary_cards(view_df)
 
-    st.dataframe(view_df, use_container_width=True)
+    col_config = {
+        col: st.column_config.TextColumn(col, width="small" if compact_table else "medium")
+        for col in view_df.columns
+    }
+    st.dataframe(
+        view_df,
+        use_container_width=True,
+        hide_index=True,
+        column_config=col_config,
+        height=440,
+    )
 
     if role == "admin":
         st.caption(
