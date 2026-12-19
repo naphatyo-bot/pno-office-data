@@ -43,6 +43,7 @@ SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
         [
             "ค่า ผช.ต่อเดือน(ประมาณ)",
             "ค่า ผช.ต่อเดือน (ประมาณ)",
+            "ค่า ผช.ต่อเดือน",
             "ผช.ต่อเดือน",
             "ค่า ผช.นำจ่าย",
             "ผช.นำจ่าย",
@@ -589,15 +590,35 @@ def inject_styles(compact_table: bool) -> None:
                 background: #ffffff;
                 border: 1.5px solid #e2e8f0;
                 border-radius: 13px;
-                padding: 10px 14px 6px 14px;
+                overflow: hidden;
                 margin-bottom: 10px;
                 box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
             }}
-            .chart-title {{
+            .chart-header {{
+                padding: 8px 14px;
                 font-size: 0.92rem;
                 font-weight: 700;
-                color: #1e293b;
-                margin-bottom: 4px;
+                color: #0f172a;
+                border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+            }}
+            .chart-header-blue {{
+                background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%);
+                border-left: 4px solid #60a5fa;
+            }}
+            .chart-header-mint {{
+                background: linear-gradient(90deg, #d7f5e8 0%, #ecfaf3 100%);
+                border-left: 4px solid #34d399;
+            }}
+            .chart-header-peach {{
+                background: linear-gradient(90deg, #ffe7d4 0%, #fff4eb 100%);
+                border-left: 4px solid #fb923c;
+            }}
+            .chart-header-lavender {{
+                background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%);
+                border-left: 4px solid #a78bfa;
+            }}
+            .chart-body {{
+                padding: 8px 12px 4px 12px;
             }}
             .login-title {{
                 font-size: 1.35rem;
@@ -639,9 +660,14 @@ def render_summary_cards(df: pd.DataFrame) -> None:
 def _render_horizontal_province_chart(
     prov_df: pd.DataFrame, metric_label: str, bar_color: str
 ) -> None:
-    plot_df = prov_df[["จังหวัด", metric_label]].copy()
-    plot_df[metric_label] = pd.to_numeric(plot_df[metric_label], errors="coerce").fillna(0.0)
-    province_order = plot_df.sort_values(metric_label, ascending=False)["จังหวัด"].tolist()
+    raw_series = prov_df[metric_label] if metric_label in prov_df.columns else pd.Series(0.0, index=prov_df.index)
+    plot_df = pd.DataFrame(
+        {
+            "จังหวัด": prov_df["จังหวัด"].astype(str),
+            "มูลค่า": raw_series.map(_extract_number_from_value).astype(float),
+        }
+    )
+    province_order = plot_df.sort_values("มูลค่า", ascending=False)["จังหวัด"].tolist()
 
     if alt is not None:
         base = alt.Chart(plot_df).encode(
@@ -652,13 +678,13 @@ def _render_horizontal_province_chart(
                 axis=alt.Axis(labelAngle=0, labelLimit=180, labelFontSize=12),
             ),
             x=alt.X(
-                f"{metric_label}:Q",
+                "มูลค่า:Q",
                 title="บาท",
                 axis=alt.Axis(format=",.0f", labelAngle=0, tickCount=4),
             ),
             tooltip=[
                 alt.Tooltip("จังหวัด:N", title="จังหวัด"),
-                alt.Tooltip(f"{metric_label}:Q", title=metric_label, format=",.2f"),
+                alt.Tooltip("มูลค่า:Q", title=metric_label, format=",.2f"),
             ],
         )
         bars = base.mark_bar(color=bar_color, cornerRadiusEnd=4, height=20)
@@ -668,12 +694,12 @@ def _render_horizontal_province_chart(
             dx=5,
             fontSize=11,
             color="#0f172a",
-        ).encode(text=alt.Text(f"{metric_label}:Q", format=",.0f"))
+        ).encode(text=alt.Text("มูลค่า:Q", format=",.0f"))
 
         chart = (bars + labels).properties(height=275)
-        st.altair_chart(chart, use_container_width=True)
+        st.altair_chart(chart, width="stretch")
     else:
-        st.bar_chart(plot_df.set_index("จังหวัด")[[metric_label]], horizontal=True, height=275)
+        st.bar_chart(plot_df.set_index("จังหวัด")[["มูลค่า"]], horizontal=True, height=275)
 
 
 def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
@@ -702,11 +728,11 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
         st.info("ไม่พบข้อมูลสำหรับสรุปรายจังหวัด")
         return
 
-    chart_colors = {
-        "pastel-blue": "#60a5fa",
-        "pastel-mint": "#34d399",
-        "pastel-peach": "#fb923c",
-        "pastel-lavender": "#a78bfa",
+    chart_styles = {
+        "pastel-blue": ("#60a5fa", "chart-header-blue"),
+        "pastel-mint": ("#34d399", "chart-header-mint"),
+        "pastel-peach": ("#fb923c", "chart-header-peach"),
+        "pastel-lavender": ("#a78bfa", "chart-header-lavender"),
     }
 
     row1_left, row1_right = st.columns(2)
@@ -714,15 +740,16 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
     chart_slots = [row1_left, row1_right, row2_left, row2_right]
 
     for slot, (label, _, theme, _) in zip(chart_slots, SUMMARY_SPECS):
+        bar_color, header_cls = chart_styles.get(theme, ("#60a5fa", "chart-header-blue"))
         with slot:
             st.markdown(
-                f'<div class="chart-card"><div class="chart-title">{escape(label)} (บาท)</div>',
+                f'<div class="chart-card">'
+                f'<div class="chart-header {header_cls}">{escape(label)} (บาท)</div>'
+                f'<div class="chart-body">',
                 unsafe_allow_html=True,
             )
-            _render_horizontal_province_chart(
-                prov_df, label, chart_colors.get(theme, "#60a5fa")
-            )
-            st.markdown("</div>", unsafe_allow_html=True)
+            _render_horizontal_province_chart(prov_df, label, bar_color)
+            st.markdown("</div></div>", unsafe_allow_html=True)
 
     display_df = prov_df.copy()
     for col in ["จำนวนแถว"] + [spec[0] for spec in SUMMARY_SPECS] + ["รวมทั้งหมด"]:
