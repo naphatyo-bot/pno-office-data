@@ -12,6 +12,41 @@ OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
+# กำหนด 8 จังหวัดตามเลข 2 ตัวหน้าของรหัสที่ทำการ (เช่น 40xxx -> ขอนแก่น)
+PROVINCE_PREFIX_MAP: dict[str, str] = {
+    "38": "บึงกาฬ",
+    "39": "หนองบัวลำภู",
+    "40": "ขอนแก่น",
+    "41": "อุดรธานี",
+    "42": "เลย",
+    "43": "หนองคาย",
+    "44": "มหาสารคาม",
+    "45": "ร้อยเอ็ด",
+}
+
+SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
+    ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue", "บาท"),
+    ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint", "บาท"),
+    (
+        "ค่าขนส่งถุง(รถยนต์)",
+        ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ขนส่งถุงรถยนต์"],
+        "pastel-peach",
+        "บาท",
+    ),
+    (
+        "ค่า ผช.ต่อเดือน(ประมาณ)",
+        [
+            "ค่า ผช.ต่อเดือน(ประมาณ)",
+            "ค่า ผช.ต่อเดือน (ประมาณ)",
+            "ผช.ต่อเดือน",
+            "ค่า ผช.นำจ่าย",
+            "ผช.นำจ่าย",
+        ],
+        "pastel-lavender",
+        "บาท",
+    ),
+]
+
 st.set_page_config(
     page_title="ข้อมูล ปณอ. แต่ละที่ทำการ",
     layout="wide",
@@ -172,7 +207,9 @@ def find_office_name_column(df: pd.DataFrame) -> str | None:
     return None
 
 
-def build_code_name_map(lookup_df: pd.DataFrame, main_df: pd.DataFrame, code_col: str) -> dict[str, str]:
+def build_code_name_map(
+    lookup_df: pd.DataFrame, main_df: pd.DataFrame, code_col: str
+) -> dict[str, str]:
     code_to_name: dict[str, str] = {}
 
     if lookup_df is not None and not lookup_df.empty:
@@ -196,7 +233,9 @@ def build_code_name_map(lookup_df: pd.DataFrame, main_df: pd.DataFrame, code_col
     return code_to_name
 
 
-def match_office_in_lookup(lookup_df: pd.DataFrame, user_code: str) -> tuple[bool, str, str]:
+def match_office_in_lookup(
+    lookup_df: pd.DataFrame, user_code: str
+) -> tuple[bool, str, str]:
     target = str(user_code).strip()
     if lookup_df is None or lookup_df.empty or not target:
         return False, target, ""
@@ -233,7 +272,9 @@ def get_office_name_from_lookup(
     return ""
 
 
-def filter_office_rows(df: pd.DataFrame, code_col: str, user_code: str) -> pd.DataFrame:
+def filter_office_rows(
+    df: pd.DataFrame, code_col: str, user_code: str
+) -> pd.DataFrame:
     target = str(user_code).strip()
     series = df[code_col].astype(str).str.strip()
 
@@ -295,6 +336,53 @@ def sum_column(df: pd.DataFrame, col_name: str | None) -> float:
     return float(df[col_name].map(_extract_number_from_value).sum())
 
 
+def build_province_summary(df: pd.DataFrame, code_col: str) -> pd.DataFrame:
+    matched_cols = {
+        label: find_matching_column(df, keywords)
+        for label, keywords, _, _ in SUMMARY_SPECS
+    }
+
+    work_df = df.copy()
+    work_df["_prefix"] = work_df[code_col].astype(str).str.strip().str[:2]
+
+    records: list[dict[str, object]] = []
+    known_prefixes = set(PROVINCE_PREFIX_MAP.keys())
+
+    for prefix, prov_name in PROVINCE_PREFIX_MAP.items():
+        sub = work_df[work_df["_prefix"] == prefix]
+        row: dict[str, object] = {
+            "หมวดรหัส": f"{prefix}xxx",
+            "จังหวัด": prov_name,
+            "จำนวนแถว": int(len(sub)),
+        }
+        total_sum = 0.0
+        for label, _, _, _ in SUMMARY_SPECS:
+            val = sum_column(sub, matched_cols[label])
+            row[label] = round(val, 2)
+            total_sum += val
+        row["รวมทั้งหมด"] = round(total_sum, 2)
+        records.append(row)
+
+    other_sub = work_df[
+        (work_df["_prefix"] != "") & (~work_df["_prefix"].isin(known_prefixes))
+    ]
+    if not other_sub.empty:
+        other_row: dict[str, object] = {
+            "หมวดรหัส": "อื่นๆ",
+            "จังหวัด": "อื่นๆ",
+            "จำนวนแถว": int(len(other_sub)),
+        }
+        total_sum = 0.0
+        for label, _, _, _ in SUMMARY_SPECS:
+            val = sum_column(other_sub, matched_cols[label])
+            other_row[label] = round(val, 2)
+            total_sum += val
+        other_row["รวมทั้งหมด"] = round(total_sum, 2)
+        records.append(other_row)
+
+    return pd.DataFrame(records)
+
+
 def inject_styles(compact_table: bool) -> None:
     table_css = (
         """
@@ -332,11 +420,12 @@ def inject_styles(compact_table: bool) -> None:
                 width: 0 !important;
             }}
             .block-container {{
-                padding-top: 3.45rem !important;
-                padding-bottom: 0.9rem !important;
-                padding-left: 1.15rem !important;
-                padding-right: 1.15rem !important;
+                padding-top: 3.55rem !important;
+                padding-bottom: 1.0rem !important;
+                padding-left: 1.25rem !important;
+                padding-right: 1.25rem !important;
                 max-width: 100% !important;
+                box-sizing: border-box !important;
                 overflow: visible !important;
             }}
             .admin-header-marker {{
@@ -344,27 +433,34 @@ def inject_styles(compact_table: bool) -> None:
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
                 background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%);
-                border: 1.8px solid #d4a3c7 !important;
+                border: 2px solid #c48ad4 !important;
                 border-radius: 14px;
-                padding: 7px 14px;
+                padding: 8px 14px;
                 margin-top: 2px;
-                margin-bottom: 8px;
-                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.12);
+                margin-bottom: 10px;
+                margin-right: 2px;
+                box-sizing: border-box !important;
+                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14);
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) .stSelectbox > div > div {{
                 min-height: 34px !important;
-                font-size: 0.86rem !important;
+                font-size: 0.85rem !important;
                 border-radius: 10px !important;
+                border-color: #cbd5e1 !important;
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) [data-testid="stPopover"] > button {{
                 min-height: 34px !important;
-                padding: 0.25rem 0.7rem !important;
+                padding: 0.25rem 0.65rem !important;
                 font-size: 0.84rem !important;
                 border-radius: 10px !important;
+                border: 1.5px solid #93c5fd !important;
+                background: #f0f7ff !important;
+                color: #1e3a8a !important;
+                font-weight: 600 !important;
                 white-space: nowrap !important;
             }}
             .admin-title {{
-                font-size: 1.15rem;
+                font-size: 1.12rem;
                 font-weight: 700;
                 color: #1e3a8a;
                 letter-spacing: -0.01em;
@@ -373,12 +469,12 @@ def inject_styles(compact_table: bool) -> None:
                 white-space: nowrap;
             }}
             .admin-filter-inline {{
-                font-size: 0.78rem;
+                font-size: 0.76rem;
                 font-weight: 600;
                 color: #9f1239;
                 text-align: right;
                 white-space: nowrap;
-                padding-right: 4px;
+                padding-right: 2px;
             }}
             .office-hero-box {{
                 display: flex;
@@ -389,8 +485,9 @@ def inject_styles(compact_table: bool) -> None:
                 padding: 6px 14px;
                 border-radius: 13px;
                 background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
-                border: 1.8px solid #d4a3c7 !important;
-                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.12);
+                border: 2px solid #c48ad4 !important;
+                box-sizing: border-box !important;
+                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14);
             }}
             .office-hero-prefix {{
                 font-size: 1.05rem;
@@ -425,9 +522,9 @@ def inject_styles(compact_table: bool) -> None:
                 background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important;
                 color: #5b21b6 !important;
                 font-weight: 600 !important;
-                min-height: 36px !important;
-                padding: 0.28rem 0.8rem !important;
-                font-size: 0.85rem !important;
+                min-height: 34px !important;
+                padding: 0.25rem 0.7rem !important;
+                font-size: 0.84rem !important;
                 white-space: nowrap !important;
                 box-shadow: 0 2px 6px rgba(139, 92, 246, 0.1) !important;
             }}
@@ -483,6 +580,20 @@ def inject_styles(compact_table: bool) -> None:
                 font-weight: 600;
                 color: #475569;
             }}
+            .chart-card {{
+                background: #ffffff;
+                border: 1.5px solid #e2e8f0;
+                border-radius: 13px;
+                padding: 12px 14px;
+                margin-bottom: 10px;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+            }}
+            .chart-title {{
+                font-size: 0.94rem;
+                font-weight: 700;
+                color: #1e293b;
+                margin-bottom: 6px;
+            }}
             .login-title {{
                 font-size: 1.35rem;
                 font-weight: 700;
@@ -504,31 +615,8 @@ def inject_styles(compact_table: bool) -> None:
 
 
 def render_summary_cards(df: pd.DataFrame) -> None:
-    specs = [
-        ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue", "บาท"),
-        ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint", "บาท"),
-        (
-            "ค่าขนส่งถุง(รถยนต์)",
-            ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ขนส่งถุงรถยนต์"],
-            "pastel-peach",
-            "บาท",
-        ),
-        (
-            "ค่า ผช.ต่อเดือน(ประมาณ)",
-            [
-                "ค่า ผช.ต่อเดือน(ประมาณ)",
-                "ค่า ผช.ต่อเดือน (ประมาณ)",
-                "ผช.ต่อเดือน",
-                "ค่า ผช.นำจ่าย",
-                "ผช.นำจ่าย",
-            ],
-            "pastel-lavender",
-            "บาท",
-        ),
-    ]
-
     cols = st.columns(4)
-    for col_ui, (label, keywords, theme, unit) in zip(cols, specs):
+    for col_ui, (label, keywords, theme, unit) in zip(cols, SUMMARY_SPECS):
         matched_col = find_matching_column(df, keywords)
         total = sum_column(df, matched_col)
         formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
@@ -541,6 +629,59 @@ def render_summary_cards(df: pd.DataFrame) -> None:
             f"</div>"
         )
         col_ui.markdown(card_html, unsafe_allow_html=True)
+
+
+def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
+    with st.container():
+        st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
+        d_left, d_back, d_out = st.columns([4.8, 0.85, 0.75], vertical_alignment="center")
+        with d_left:
+            st.markdown(
+                '<div class="admin-title">แดชบอร์ดสรุปข้อมูล ปณอ. 8 จังหวัด</div>',
+                unsafe_allow_html=True,
+            )
+        with d_back:
+            if st.button("กลับหน้าข้อมูล", type="secondary", width="stretch"):
+                st.session_state["page"] = "table"
+                st.rerun()
+        with d_out:
+            if st.button("ออกจากระบบ", type="secondary", width="stretch"):
+                st.session_state.pop("auth", None)
+                st.session_state["page"] = "table"
+                st.rerun()
+
+    render_summary_cards(df)
+
+    prov_df = build_province_summary(df, code_col)
+    if prov_df.empty:
+        st.info("ไม่พบข้อมูลสำหรับสรุปรายจังหวัด")
+        return
+
+    c_left, c_right = st.columns(2)
+    with c_left:
+        st.markdown('<div class="chart-card"><div class="chart-title">รวมทั้งหมดแยกตามจังหวัด (บาท)</div>', unsafe_allow_html=True)
+        chart_total = prov_df.set_index("จังหวัด")[["รวมทั้งหมด"]]
+        st.bar_chart(chart_total, height=290)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    with c_right:
+        st.markdown('<div class="chart-card"><div class="chart-title">เปรียบเทียบ 4 รายการแยกตามจังหวัด (บาท)</div>', unsafe_allow_html=True)
+        metric_cols = [spec[0] for spec in SUMMARY_SPECS]
+        chart_breakdown = prov_df.set_index("จังหวัด")[metric_cols]
+        st.bar_chart(chart_breakdown, height=290)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    display_df = prov_df.copy()
+    for col in ["จำนวนแถว"] + [spec[0] for spec in SUMMARY_SPECS] + ["รวมทั้งหมด"]:
+        display_df[col] = display_df[col].map(
+            lambda v: f"{float(v):,.0f}" if float(v).is_integer() else f"{float(v):,.2f}"
+        )
+
+    st.dataframe(display_df, width="stretch", hide_index=True, height=340)
+    st.caption(
+        f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
+        "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 45=ร้อยเอ็ด)"
+    )
 
 
 def login_screen(use_service_account: bool, cache_bust: int) -> None:
@@ -571,6 +712,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
     if username.lower() == admin_user.lower():
         if password == ADMIN_PASSWORD:
             st.session_state["auth"] = {"role": "admin", "user": admin_user, "office_name": ""}
+            st.session_state["page"] = "table"
             st.rerun()
         else:
             st.error("รหัสผ่าน Admin ไม่ถูกต้อง (ต้องใช้ 1234)")
@@ -600,6 +742,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         "user": matched_code,
         "office_name": office_name,
     }
+    st.session_state["page"] = "table"
     st.rerun()
 
 
@@ -614,6 +757,8 @@ def main() -> None:
         st.session_state["lookup_sheet_name"] = OFFICE_LOOKUP_SHEET
     if "worksheet_name" not in st.session_state:
         st.session_state["worksheet_name"] = ""
+    if "page" not in st.session_state:
+        st.session_state["page"] = "table"
 
     use_service_account = "gcp_service_account" in st.secrets
 
@@ -663,6 +808,10 @@ def main() -> None:
 
     df[code_col] = df[code_col].astype(str).str.strip()
 
+    if role == "admin" and st.session_state["page"] == "dashboard":
+        render_dashboard_page(df, code_col, user)
+        return
+
     if role == "admin":
         code_name_map = build_code_name_map(lookup_df, df, code_col)
         codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
@@ -675,14 +824,18 @@ def main() -> None:
 
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
-                [1.65, 0.48, 1.35, 0.44, 0.52], vertical_alignment="center"
+            left_col, dash_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
+                [1.45, 0.56, 0.42, 1.15, 0.44, 0.52], vertical_alignment="center"
             )
             with left_col:
                 st.markdown(
                     '<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>',
                     unsafe_allow_html=True,
                 )
+            with dash_col:
+                if st.button("แดชบอร์ด", type="secondary", width="stretch"):
+                    st.session_state["page"] = "dashboard"
+                    st.rerun()
             with lbl_col:
                 st.markdown(
                     f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>',
@@ -728,6 +881,7 @@ def main() -> None:
             with out_col:
                 if st.button("ออกจากระบบ", type="secondary", width="stretch"):
                     st.session_state.pop("auth", None)
+                    st.session_state["page"] = "table"
                     st.rerun()
 
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
@@ -765,6 +919,7 @@ def main() -> None:
         with head_right:
             if st.button("ออกจากระบบ", type="secondary", width="stretch"):
                 st.session_state.pop("auth", None)
+                st.session_state["page"] = "table"
                 st.rerun()
 
         if view_df.empty:
