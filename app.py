@@ -297,19 +297,22 @@ def inject_styles(compact_table: bool) -> None:
                 font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important;
             }}
             .block-container {{
-                padding-top: 2.1rem !important;
+                padding-top: 2.65rem !important;
                 padding-bottom: 1.4rem !important;
                 padding-left: 1.35rem !important;
                 padding-right: 1.35rem !important;
                 max-width: 100% !important;
+                overflow: visible !important;
             }}
             .app-header {{
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 10px;
-                margin-top: 2px;
+                margin-top: 4px;
                 margin-bottom: 14px;
+                padding-top: 4px;
+                overflow: visible !important;
             }}
             .app-title {{
                 font-size: 1.42rem;
@@ -322,11 +325,11 @@ def inject_styles(compact_table: bool) -> None:
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 10px;
-                padding: 10px 18px;
+                padding: 10px 20px;
                 border-radius: 16px;
                 background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
-                border: 1px solid rgba(219, 128, 155, 0.35);
-                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.16);
+                border: 1.5px solid #e7b5c8;
+                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
             }}
             .office-hero-prefix {{
                 font-size: 1.24rem;
@@ -352,27 +355,8 @@ def inject_styles(compact_table: bool) -> None:
                 font-size: 1.05rem;
                 font-weight: 700;
                 color: #9f1239;
-                background: rgba(255, 255, 255, 0.92);
-                border: 1px solid rgba(244, 114, 182, 0.5);
-            }}
-            .kpi-card {{
-                background: #f8fafc;
-                border: 1px solid #e2e8f0;
-                border-radius: 11px;
-                padding: 9px 13px;
-                margin-bottom: 8px;
-            }}
-            .kpi-label {{
-                font-size: 0.75rem;
-                font-weight: 500;
-                color: #64748b;
-                margin-bottom: 2px;
-            }}
-            .kpi-value {{
-                font-size: 1.15rem;
-                font-weight: 600;
-                color: #0f172a;
-                line-height: 1.25;
+                background: rgba(255, 255, 255, 0.94);
+                border: 1.5px solid #f4a3c0;
             }}
             .pastel-card {{
                 border-radius: 13px;
@@ -440,23 +424,6 @@ def inject_styles(compact_table: bool) -> None:
         """,
         unsafe_allow_html=True,
     )
-
-
-def render_kpi_cards(row_count: int, col_count: int, code_label: str, code_value: str) -> None:
-    items = [
-        ("จำนวนแถว", f"{row_count:,}"),
-        ("จำนวนคอลัมน์", f"{col_count:,}"),
-        (code_label, code_value),
-    ]
-    cols = st.columns(3)
-    for col_ui, (label, val) in zip(cols, items):
-        html = (
-            f'<div class="kpi-card">'
-            f'<div class="kpi-label">{escape(label)}</div>'
-            f'<div class="kpi-value">{escape(val)}</div>'
-            f"</div>"
-        )
-        col_ui.markdown(html, unsafe_allow_html=True)
 
 
 def render_summary_cards(df: pd.DataFrame) -> None:
@@ -653,14 +620,9 @@ def main() -> None:
             '<div class="app-header"><span class="app-title">ข้อมูล ปณอ. แต่ละที่ทำการ</span></div>',
             unsafe_allow_html=True,
         )
-        top_left, top_right = st.columns([2, 3])
-        with top_left:
-            codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
-            selected_code = st.selectbox(f"กรองตาม {code_col} (เฉพาะ Admin)", codes)
+        codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
+        selected_code = st.selectbox(f"กรองตาม {code_col} (เฉพาะ Admin)", codes)
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
-        viewed_label = selected_code
-        with top_right:
-            render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
     else:
         found, matched_code, _ = match_office_in_lookup(lookup_df, user)
         if not lookup_df.empty and not found:
@@ -671,7 +633,6 @@ def main() -> None:
 
         active_code = matched_code if found else user
         view_df = filter_office_rows(df, code_col, active_code)
-        viewed_label = active_code
         office_name = get_office_name_from_lookup(lookup_df, active_code, view_df) or str(
             auth.get("office_name", "")
         ).strip()
@@ -695,7 +656,6 @@ def main() -> None:
         if view_df.empty:
             st.warning(f"ไม่พบข้อมูลของที่ทำการ `{active_code}` ในคอลัมน์ `{code_col}`")
             return
-        render_kpi_cards(len(view_df), len(view_df.columns), code_col, viewed_label)
 
     render_summary_cards(view_df)
 
@@ -708,7 +668,7 @@ def main() -> None:
         width="stretch",
         hide_index=True,
         column_config=col_config,
-        height=440,
+        height=460,
     )
 
     if role == "admin":
