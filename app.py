@@ -17,7 +17,7 @@ OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
-# กำหนด 8 จังหวัดตามเลข 2 ตัวหน้าของรหัสที่ทำการ (เช่น 40xxx -> ขอนแก่น)
+# กำหนด 8 จังหวัดตามเลข 2 ตัวหน้าของรหัส ปณ. (คอลัมน์ B เช่น 40xxx -> ขอนแก่น)
 PROVINCE_PREFIX_MAP: dict[str, str] = {
     "38": "บึงกาฬ",
     "39": "หนองบัวลำภู",
@@ -204,9 +204,10 @@ def load_lookup_dataframe(
 
 
 def find_code_column(df: pd.DataFrame) -> str | None:
+    # อ้างอิงคอลัมน์ B ("รหัส ปณ.") เป็นหลักสำหรับการจัดกลุ่มจังหวัด
     priority_candidates = [
-        "รหัสไปรษณีย์",
         "รหัส ปณ.",
+        "รหัสไปรษณีย์",
         "รหัสที่ทำการ",
         "รหัส",
         "postcode",
@@ -219,15 +220,17 @@ def find_code_column(df: pd.DataFrame) -> str | None:
         found = col_map.get(candidate.lower())
         if found is not None:
             return found
+    if len(df.columns) >= 2:
+        return df.columns[1]
     return None
 
 
 def find_office_name_column(df: pd.DataFrame) -> str | None:
     priority_candidates = [
+        "ปณอ.",
         "ชื่อที่ทำการ",
         "ที่ทำการ",
         "ชื่อ ปณอ.",
-        "ปณอ.",
         "ชื่อหน่วยงาน",
         "office_name",
         "name",
@@ -237,6 +240,8 @@ def find_office_name_column(df: pd.DataFrame) -> str | None:
         found = col_map.get(candidate.lower())
         if found is not None:
             return found
+    if len(df.columns) >= 4:
+        return df.columns[3]
     if len(df.columns) >= 2:
         return df.columns[1]
     return None
@@ -311,17 +316,14 @@ def match_province_login(
     if not raw:
         return False, "", "", ""
 
-    # 1. พิมพ์รหัสจังหวัด 2 ตัวหน้าตรงๆ เช่น "40"
     if raw in PROVINCE_PREFIX_MAP:
         return True, raw, raw, PROVINCE_PREFIX_MAP[raw]
 
-    # 2. พิมพ์ชื่อจังหวัดตรงๆ เช่น "ขอนแก่น" หรือ "จังหวัดขอนแก่น"
     cleaned_name = re.sub(r"^จังหวัด\s*", "", raw).strip()
     if cleaned_name in PROVINCE_NAME_TO_PREFIX:
         prefix = PROVINCE_NAME_TO_PREFIX[cleaned_name]
         return True, prefix, prefix, cleaned_name
 
-    # 3. รหัสศูนย์จังหวัด 5 หลักลงท้าย 000 เช่น "40000"
     if raw.isdigit() and len(raw) == 5 and raw.endswith("000"):
         prefix = raw[:2]
         if prefix in PROVINCE_PREFIX_MAP:
@@ -481,31 +483,51 @@ def build_office_summary_in_province(
         for label, keywords, _, _ in SUMMARY_SPECS
     }
     code_name_map = build_code_name_map(lookup_df, df, code_col)
+    name_col = find_office_name_column(df)
 
     work_df = df.copy()
     work_df["_code"] = work_df[code_col].astype(str).str.strip()
 
-    codes = sorted([c for c in work_df["_code"].unique() if c != ""])
-    records: list[dict[str, object]] = []
+    # อ้างอิงรหัส ปณ. (ไม่นับรหัสย่อยยาวเกิน 5 หลักแยกซ้ำในกราฟอันดับ)
+    base_codes = sorted(
+        [
+            c
+            for c in work_df["_code"].unique()
+            if c != "" and not (c.isdigit() and len(c) > 5)
+        ]
+    )
+    if not base_codes:
+        base_codes = sorted([c for c in work_df["_code"].unique() if c != ""])
 
-    for code_val in codes:
+    grouped_by_name: dict[str, dict[str, object]] = {}
+
+    for code_val in base_codes:
         sub = work_df[work_df["_code"] == code_val]
         office_name = code_name_map.get(code_val, "").strip()
-        row: dict[str, object] = {
-            "รหัสที่ทำการ": code_val,
-            "ที่ทำการ": office_name or code_val,
-            "จังหวัด": province_name,
-            "จำนวนแถว": int(len(sub)),
-        }
-        total_sum = 0.0
+        if not office_name and name_col and not sub.empty:
+            office_name = str(sub.iloc[0][name_col]).strip()
+        display_name = office_name or code_val
+
+        if display_name not in grouped_by_name:
+            grouped_by_name[display_name] = {
+                "รหัสที่ทำการ": code_val,
+                "ที่ทำการ": display_name,
+                "จังหวัด": province_name,
+                "จำนวนแถว": 0,
+                "รวมทั้งหมด": 0.0,
+                **{label: 0.0 for label, _, _, _ in SUMMARY_SPECS},
+            }
+
+        entry = grouped_by_name[display_name]
+        entry["จำนวนแถว"] = int(entry["จำนวนแถว"]) + int(len(sub))
+        total_sum = float(entry["รวมทั้งหมด"])
         for label, _, _, _ in SUMMARY_SPECS:
             val = sum_column(sub, matched_cols[label])
-            row[label] = round(val, 2)
+            entry[label] = round(float(entry[label]) + val, 2)
             total_sum += val
-        row["รวมทั้งหมด"] = round(total_sum, 2)
-        records.append(row)
+        entry["รวมทั้งหมด"] = round(total_sum, 2)
 
-    return pd.DataFrame(records)
+    return pd.DataFrame(list(grouped_by_name.values()))
 
 
 def inject_styles(compact_table: bool) -> None:
@@ -788,6 +810,7 @@ def _render_horizontal_bar_chart(
     height: int = 275,
     bar_size: int = 20,
     gradient_by_rank: bool = False,
+    top_n: int | None = None,
 ) -> None:
     raw_series = (
         summary_df[metric_label]
@@ -796,13 +819,22 @@ def _render_horizontal_bar_chart(
     )
     plot_df = pd.DataFrame(
         {
-            "รายการ": summary_df[label_col].astype(str),
+            "รายการ": summary_df[label_col].astype(str).str.strip(),
             "มูลค่า": raw_series.map(_extract_number_from_value).astype(float),
         }
     )
-    item_order = (
-        plot_df.sort_values("มูลค่า", ascending=False)["รายการ"].tolist()
+    plot_df = (
+        plot_df.groupby("รายการ", as_index=False)["มูลค่า"]
+        .sum()
+        .sort_values("มูลค่า", ascending=False)
     )
+    if top_n is not None and top_n > 0:
+        plot_df = plot_df.head(top_n)
+
+    item_order = plot_df["รายการ"].tolist()
+    if not item_order:
+        st.info("ไม่มีข้อมูลสำหรับแสดงกราฟ")
+        return
 
     if alt is not None:
         if gradient_by_rank:
@@ -810,7 +842,13 @@ def _render_horizontal_bar_chart(
             palette = [
                 RANK_GRADIENT_COLORS[
                     min(
-                        int(round(i * (len(RANK_GRADIENT_COLORS) - 1) / max(n_items - 1, 1))),
+                        int(
+                            round(
+                                i
+                                * (len(RANK_GRADIENT_COLORS) - 1)
+                                / max(n_items - 1, 1)
+                            )
+                        ),
                         len(RANK_GRADIENT_COLORS) - 1,
                     )
                 ]
@@ -829,7 +867,7 @@ def _render_horizontal_bar_chart(
                 "รายการ:N",
                 sort=item_order,
                 title=None,
-                axis=alt.Axis(labelAngle=0, labelLimit=220, labelFontSize=12),
+                axis=alt.Axis(labelAngle=0, labelLimit=240, labelFontSize=12),
             ),
             x=alt.X(
                 "มูลค่า:Q",
@@ -837,7 +875,7 @@ def _render_horizontal_bar_chart(
                 axis=alt.Axis(format=",.0f", labelAngle=0, tickCount=5),
             ),
             tooltip=[
-                alt.Tooltip("รายการ:N", title=label_col),
+                alt.Tooltip("รายการ:N", title="ที่ทำการ / จังหวัด"),
                 alt.Tooltip("มูลค่า:Q", title=metric_label, format=",.2f"),
             ],
         )
@@ -932,7 +970,7 @@ def render_dashboard_page(
         summary_df = build_office_summary_in_province(
             scoped_df, code_col, lookup_df, province_name
         )
-        label_col = "รหัสที่ทำการ"
+        label_col = "ที่ทำการ"
         rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name}"
     else:
         summary_df = build_province_summary(scoped_df, code_col)
@@ -961,11 +999,19 @@ def render_dashboard_page(
         with slot:
             st.markdown(
                 f'<div class="chart-card">'
-                f'<div class="chart-header {header_cls}">{escape(label)} (บาท)</div>'
+                f'<div class="chart-header {header_cls}">{escape(label)} (7 อันดับแรก · บาท)</div>'
                 f'<div class="chart-body">',
                 unsafe_allow_html=True,
             )
-            _render_horizontal_bar_chart(summary_df, label_col, label, bar_color)
+            _render_horizontal_bar_chart(
+                summary_df,
+                label_col,
+                label,
+                bar_color,
+                height=260,
+                bar_size=22,
+                top_n=7,
+            )
             st.markdown("</div></div>", unsafe_allow_html=True)
 
     dynamic_height = (
@@ -997,7 +1043,7 @@ def render_dashboard_page(
 
     if is_province_scope:
         st.caption(
-            f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} (รหัส {province_prefix}xxx) | แสดงเฉพาะที่ทำการในสังกัด"
+            f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} (รหัส ปณ. {province_prefix}xxx) | อ้างอิงคอลัมน์ {code_col}"
         )
     else:
         st.caption(
@@ -1147,7 +1193,7 @@ def main() -> None:
     code_col = find_code_column(df)
     if code_col is None:
         st.error(
-            "ไม่พบคอลัมน์รหัสในชีต (รองรับ: รหัสไปรษณีย์, รหัส ปณ., รหัสที่ทำการ, รหัส)"
+            "ไม่พบคอลัมน์รหัสในชีต (รองรับ: รหัส ปณ., รหัสไปรษณีย์, รหัสที่ทำการ, รหัส)"
         )
         if role == "admin":
             st.caption(f"คอลัมน์ที่พบ: {list(df.columns)}")
