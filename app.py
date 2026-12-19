@@ -972,10 +972,16 @@ def render_dashboard_page(
         )
         label_col = "ที่ทำการ"
         rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name}"
+        top_n_for_cards: int | None = 7
+        card_height = 260
+        card_bar_size = 22
     else:
         summary_df = build_province_summary(scoped_df, code_col)
         label_col = "จังหวัด"
         rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด"
+        top_n_for_cards = None
+        card_height = 295
+        card_bar_size = 20
 
     if summary_df.empty:
         st.info("ไม่พบข้อมูลสำหรับสรุปในแดชบอร์ด")
@@ -996,10 +1002,13 @@ def render_dashboard_page(
         bar_color, header_cls = chart_styles.get(
             theme, ("#60a5fa", "chart-header-blue")
         )
+        card_header = (
+            f"{label} (7 อันดับแรก · บาท)" if is_province_scope else f"{label} (บาท)"
+        )
         with slot:
             st.markdown(
                 f'<div class="chart-card">'
-                f'<div class="chart-header {header_cls}">{escape(label)} (7 อันดับแรก · บาท)</div>'
+                f'<div class="chart-header {header_cls}">{escape(card_header)}</div>'
                 f'<div class="chart-body">',
                 unsafe_allow_html=True,
             )
@@ -1008,9 +1017,9 @@ def render_dashboard_page(
                 label_col,
                 label,
                 bar_color,
-                height=260,
-                bar_size=22,
-                top_n=7,
+                height=card_height,
+                bar_size=card_bar_size,
+                top_n=top_n_for_cards,
             )
             st.markdown("</div></div>", unsafe_allow_html=True)
 
