@@ -172,6 +172,30 @@ def find_office_name_column(df: pd.DataFrame) -> str | None:
     return None
 
 
+def build_code_name_map(lookup_df: pd.DataFrame, main_df: pd.DataFrame, code_col: str) -> dict[str, str]:
+    code_to_name: dict[str, str] = {}
+
+    if lookup_df is not None and not lookup_df.empty:
+        l_code_col = find_code_column(lookup_df) or lookup_df.columns[0]
+        l_name_col = find_office_name_column(lookup_df)
+        if l_name_col and l_name_col != l_code_col:
+            for _, row in lookup_df.iterrows():
+                code_val = str(row[l_code_col]).strip()
+                name_val = str(row[l_name_col]).strip()
+                if code_val and name_val and code_val not in code_to_name:
+                    code_to_name[code_val] = name_val
+
+    m_name_col = find_office_name_column(main_df)
+    if m_name_col and m_name_col != code_col and code_col in main_df.columns:
+        for _, row in main_df.iterrows():
+            code_val = str(row[code_col]).strip()
+            name_val = str(row[m_name_col]).strip()
+            if code_val and name_val and code_val not in code_to_name:
+                code_to_name[code_val] = name_val
+
+    return code_to_name
+
+
 def match_office_in_lookup(lookup_df: pd.DataFrame, user_code: str) -> tuple[bool, str, str]:
     target = str(user_code).strip()
     if lookup_df is None or lookup_df.empty or not target:
@@ -640,11 +664,19 @@ def main() -> None:
     df[code_col] = df[code_col].astype(str).str.strip()
 
     if role == "admin":
+        code_name_map = build_code_name_map(lookup_df, df, code_col)
         codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
+
+        def format_code_option(code_val: str) -> str:
+            if code_val == "ทั้งหมด":
+                return "ทั้งหมด"
+            office_name = code_name_map.get(code_val, "").strip()
+            return f"{code_val} {office_name}" if office_name else code_val
+
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
             left_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
-                [1.9, 0.55, 0.85, 0.44, 0.52], vertical_alignment="center"
+                [1.65, 0.48, 1.35, 0.44, 0.52], vertical_alignment="center"
             )
             with left_col:
                 st.markdown(
@@ -660,6 +692,7 @@ def main() -> None:
                 selected_code = st.selectbox(
                     f"กรองตาม {code_col}",
                     codes,
+                    format_func=format_code_option,
                     label_visibility="collapsed",
                 )
             with cfg_col:
