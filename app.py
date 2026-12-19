@@ -308,7 +308,7 @@ def inject_styles(compact_table: bool) -> None:
                 width: 0 !important;
             }}
             .block-container {{
-                padding-top: 2.35rem !important;
+                padding-top: 3.1rem !important;
                 padding-bottom: 1.35rem !important;
                 padding-left: 1.35rem !important;
                 padding-right: 1.35rem !important;
@@ -320,13 +320,11 @@ def inject_styles(compact_table: bool) -> None:
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
                 background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%);
+                border: 2px solid #d7a6c8 !important;
                 border-radius: 18px;
                 padding: 12px 18px;
                 margin-bottom: 14px;
-                box-shadow:
-                    0 0 0 1.8px #93c5fd,
-                    0 0 0 3.6px #fda4af,
-                    0 6px 18px rgba(148, 163, 184, 0.14);
+                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.16);
             }}
             .admin-title {{
                 font-size: 1.32rem;
@@ -345,15 +343,16 @@ def inject_styles(compact_table: bool) -> None:
                 white-space: nowrap;
             }}
             .office-hero-box {{
-                display: inline-flex;
+                display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 10px;
+                min-height: 52px;
                 padding: 10px 20px;
                 border-radius: 16px;
                 background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
-                border: 1.5px solid #e7b5c8;
-                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+                border: 2px solid #d99bb8 !important;
+                box-shadow: 0 4px 14px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
             }}
             .office-hero-prefix {{
                 font-size: 1.22rem;
@@ -379,46 +378,51 @@ def inject_styles(compact_table: bool) -> None:
                 font-size: 1.02rem;
                 font-weight: 700;
                 color: #9f1239;
-                background: rgba(255, 255, 255, 0.94);
-                border: 1.5px solid #f4a3c0;
+                background: rgba(255, 255, 255, 0.95);
+                border: 1.5px solid #e58eb0;
             }}
             /* ปุ่มออกจากระบบในแนวเดียวกับหัวข้อ ชิดขวาบริเวณการ์ดม่วง */
             div[data-testid="stButton"] > button[kind="secondary"] {{
-                border-radius: 12px !important;
-                border: 1.5px solid #d8b4fe !important;
-                background: linear-gradient(135deg, #f3e8ff 0%, #ffe4ec 100%) !important;
-                color: #6b21a8 !important;
+                border-radius: 14px !important;
+                border: 2px solid #c48ee8 !important;
+                background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important;
+                color: #5b21b6 !important;
                 font-weight: 600 !important;
-                padding: 0.48rem 0.95rem !important;
+                min-height: 52px !important;
+                padding: 0.55rem 1.05rem !important;
                 white-space: nowrap !important;
-                box-shadow: 0 2px 8px rgba(168, 85, 247, 0.12) !important;
+                box-shadow: 0 3px 10px rgba(139, 92, 246, 0.14) !important;
             }}
             div[data-testid="stButton"] > button[kind="secondary"]:hover {{
-                border-color: #c084fc !important;
-                color: #581c87 !important;
+                border-color: #a855f7 !important;
+                color: #4c1d95 !important;
             }}
             .pastel-card {{
                 border-radius: 13px;
                 padding: 13px 15px;
-                border: 1px solid rgba(15, 23, 42, 0.06);
-                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+                border: 1.5px solid rgba(15, 23, 42, 0.09);
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
                 margin-bottom: 10px;
             }}
             .pastel-blue {{
                 background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%);
-                border-left: 4px solid #7ab8f5;
+                border-color: #b7d7fa;
+                border-left: 5px solid #60a5fa;
             }}
             .pastel-mint {{
                 background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%);
-                border-left: 4px solid #6ec8a2;
+                border-color: #aee3cb;
+                border-left: 5px solid #34d399;
             }}
             .pastel-peach {{
                 background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%);
-                border-left: 4px solid #f2a972;
+                border-color: #f3ccb0;
+                border-left: 5px solid #fb923c;
             }}
             .pastel-lavender {{
                 background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%);
-                border-left: 4px solid #a98ef0;
+                border-color: #d3c2fa;
+                border-left: 5px solid #a78bfa;
             }}
             .pastel-label {{
                 font-size: 0.81rem;
