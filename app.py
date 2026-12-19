@@ -29,6 +29,10 @@ PROVINCE_PREFIX_MAP: dict[str, str] = {
     "46": "กาฬสินธุ์",
 }
 
+PROVINCE_NAME_TO_PREFIX: dict[str, str] = {
+    name.strip(): prefix for prefix, name in PROVINCE_PREFIX_MAP.items()
+}
+
 PROVINCE_PASTEL_COLORS: dict[str, str] = {
     "บึงกาฬ": "#eef6ff",
     "หนองบัวลำภู": "#eefbf4",
@@ -264,6 +268,34 @@ def build_code_name_map(
     return code_to_name
 
 
+def match_province_login(
+    username: str, lookup_df: pd.DataFrame
+) -> tuple[bool, str, str]:
+    raw = str(username).strip()
+    if not raw:
+        return False, "", ""
+
+    # รองรับพิมพ์รหัส 2 ตัวหน้าตรงๆ เช่น "40"
+    if raw in PROVINCE_PREFIX_MAP:
+        return True, raw, PROVINCE_PREFIX_MAP[raw]
+
+    # รองรับพิมพ์ชื่อจังหวัดตรงๆ หรือมีคำว่า "จังหวัด" นำหน้า เช่น "ขอนแก่น" / "จังหวัดขอนแก่น"
+    cleaned_name = re.sub(r"^จังหวัด\s*", "", raw).strip()
+    if cleaned_name in PROVINCE_NAME_TO_PREFIX:
+        prefix = PROVINCE_NAME_TO_PREFIX[cleaned_name]
+        return True, prefix, cleaned_name
+
+    # รองรับรหัสศูนย์จังหวัด 5 หลักที่ลงท้ายด้วย 000 เช่น "40000" (เฉพาะถ้าไม่ตรงกับที่ทำการย่อยใน lookup)
+    if raw.isdigit() and len(raw) == 5 and raw.endswith("000"):
+        prefix = raw[:2]
+        if prefix in PROVINCE_PREFIX_MAP:
+            found_exact, _, _ = match_office_in_lookup(lookup_df, raw)
+            if not found_exact:
+                return True, prefix, PROVINCE_PREFIX_MAP[prefix]
+
+    return False, "", ""
+
+
 def match_office_in_lookup(
     lookup_df: pd.DataFrame, user_code: str
 ) -> tuple[bool, str, str]:
@@ -317,6 +349,16 @@ def filter_office_rows(
         return df[series.str.startswith(target)]
 
     return df.iloc[0:0]
+
+
+def filter_province_rows(
+    df: pd.DataFrame, code_col: str, prefix: str
+) -> pd.DataFrame:
+    target_prefix = str(prefix).strip()[:2]
+    if not target_prefix:
+        return df.iloc[0:0]
+    series = df[code_col].astype(str).str.strip()
+    return df[series.str.startswith(target_prefix)]
 
 
 def _simplify_col_name(name: str) -> str:
@@ -410,6 +452,44 @@ def build_province_summary(df: pd.DataFrame, code_col: str) -> pd.DataFrame:
             total_sum += val
         other_row["รวมทั้งหมด"] = round(total_sum, 2)
         records.append(other_row)
+
+    return pd.DataFrame(records)
+
+
+def build_office_summary_in_province(
+    df: pd.DataFrame,
+    code_col: str,
+    lookup_df: pd.DataFrame,
+    province_name: str,
+) -> pd.DataFrame:
+    matched_cols = {
+        label: find_matching_column(df, keywords)
+        for label, keywords, _, _ in SUMMARY_SPECS
+    }
+    code_name_map = build_code_name_map(lookup_df, df, code_col)
+
+    work_df = df.copy()
+    work_df["_code"] = work_df[code_col].astype(str).str.strip()
+
+    codes = sorted([c for c in work_df["_code"].unique() if c != ""])
+    records: list[dict[str, object]] = []
+
+    for code_val in codes:
+        sub = work_df[work_df["_code"] == code_val]
+        office_name = code_name_map.get(code_val, "").strip()
+        row: dict[str, object] = {
+            "รหัสที่ทำการ": code_val,
+            "ที่ทำการ": office_name or code_val,
+            "จังหวัด": province_name,
+            "จำนวนแถว": int(len(sub)),
+        }
+        total_sum = 0.0
+        for label, _, _, _ in SUMMARY_SPECS:
+            val = sum_column(sub, matched_cols[label])
+            row[label] = round(val, 2)
+            total_sum += val
+        row["รวมทั้งหมด"] = round(total_sum, 2)
+        records.append(row)
 
     return pd.DataFrame(records)
 
@@ -686,8 +766,9 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         col_ui.markdown(card_html, unsafe_allow_html=True)
 
 
-def _render_horizontal_province_chart(
-    prov_df: pd.DataFrame,
+def _render_horizontal_bar_chart(
+    summary_df: pd.DataFrame,
+    label_col: str,
     metric_label: str,
     bar_color: str,
     height: int = 275,
@@ -695,29 +776,35 @@ def _render_horizontal_province_chart(
     gradient_by_rank: bool = False,
 ) -> None:
     raw_series = (
-        prov_df[metric_label]
-        if metric_label in prov_df.columns
-        else pd.Series(0.0, index=prov_df.index)
+        summary_df[metric_label]
+        if metric_label in summary_df.columns
+        else pd.Series(0.0, index=summary_df.index)
     )
     plot_df = pd.DataFrame(
         {
-            "จังหวัด": prov_df["จังหวัด"].astype(str),
+            "รายการ": summary_df[label_col].astype(str),
             "มูลค่า": raw_series.map(_extract_number_from_value).astype(float),
         }
     )
-    province_order = (
-        plot_df.sort_values("มูลค่า", ascending=False)["จังหวัด"].tolist()
+    item_order = (
+        plot_df.sort_values("มูลค่า", ascending=False)["รายการ"].tolist()
     )
 
     if alt is not None:
         if gradient_by_rank:
+            n_items = max(len(item_order), 1)
             palette = [
-                RANK_GRADIENT_COLORS[min(i, len(RANK_GRADIENT_COLORS) - 1)]
-                for i in range(len(province_order))
+                RANK_GRADIENT_COLORS[
+                    min(
+                        int(round(i * (len(RANK_GRADIENT_COLORS) - 1) / max(n_items - 1, 1))),
+                        len(RANK_GRADIENT_COLORS) - 1,
+                    )
+                ]
+                for i in range(len(item_order))
             ]
             color_enc = alt.Color(
-                "จังหวัด:N",
-                scale=alt.Scale(domain=province_order, range=palette),
+                "รายการ:N",
+                scale=alt.Scale(domain=item_order, range=palette),
                 legend=None,
             )
         else:
@@ -725,10 +812,10 @@ def _render_horizontal_province_chart(
 
         base = alt.Chart(plot_df).encode(
             y=alt.Y(
-                "จังหวัด:N",
-                sort=province_order,
+                "รายการ:N",
+                sort=item_order,
                 title=None,
-                axis=alt.Axis(labelAngle=0, labelLimit=180, labelFontSize=12),
+                axis=alt.Axis(labelAngle=0, labelLimit=220, labelFontSize=12),
             ),
             x=alt.X(
                 "มูลค่า:Q",
@@ -736,7 +823,7 @@ def _render_horizontal_province_chart(
                 axis=alt.Axis(format=",.0f", labelAngle=0, tickCount=5),
             ),
             tooltip=[
-                alt.Tooltip("จังหวัด:N", title="จังหวัด"),
+                alt.Tooltip("รายการ:N", title=label_col),
                 alt.Tooltip("มูลค่า:Q", title=metric_label, format=",.2f"),
             ],
         )
@@ -752,7 +839,7 @@ def _render_horizontal_province_chart(
         chart = (bars + labels).properties(height=height)
         st.altair_chart(chart, width="stretch")
     else:
-        ordered_plot = plot_df.set_index("จังหวัด").loc[province_order, ["มูลค่า"]]
+        ordered_plot = plot_df.set_index("รายการ").loc[item_order, ["มูลค่า"]]
         st.bar_chart(ordered_plot, horizontal=True, height=height)
 
 
@@ -761,14 +848,19 @@ def _format_number_cell(val: object) -> str:
     return f"{num:,.0f}" if num.is_integer() else f"{num:,.2f}"
 
 
-def _style_province_table(prov_df: pd.DataFrame):
-    ordered_df = prov_df.sort_values("รวมทั้งหมด", ascending=False).reset_index(
+def _style_summary_table(summary_df: pd.DataFrame, is_province_scope: bool):
+    ordered_df = summary_df.sort_values("รวมทั้งหมด", ascending=False).reset_index(
         drop=True
     )
 
+    palette_cycle = list(PROVINCE_PASTEL_COLORS.values())
+
     def _row_bg(row: pd.Series) -> list[str]:
-        prov = str(row.get("จังหวัด", "")).strip()
-        bg = PROVINCE_PASTEL_COLORS.get(prov, "#ffffff")
+        if is_province_scope:
+            prov = str(row.get("จังหวัด", "")).strip()
+            bg = PROVINCE_PASTEL_COLORS.get(prov, "#ffffff")
+        else:
+            bg = palette_cycle[row.name % len(palette_cycle)]
         style = f"background-color: {bg}; color: #0f172a;"
         return [style] * len(row)
 
@@ -778,7 +870,28 @@ def _style_province_table(prov_df: pd.DataFrame):
     return ordered_df.style.apply(_row_bg, axis=1).format(format_map)
 
 
-def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
+def render_dashboard_page(
+    df: pd.DataFrame,
+    code_col: str,
+    lookup_df: pd.DataFrame,
+    user: str,
+    role: str,
+    province_prefix: str = "",
+    province_name: str = "",
+) -> None:
+    is_province_scope = role == "province" and bool(province_prefix)
+    scoped_df = (
+        filter_province_rows(df, code_col, province_prefix)
+        if is_province_scope
+        else df
+    )
+
+    header_title = (
+        f"แดชบอร์ดสรุปข้อมูล ปณอ. จังหวัด{province_name} ({province_prefix}xxx)"
+        if is_province_scope
+        else "แดชบอร์ดสรุปข้อมูล ปณอ. 8 จังหวัด"
+    )
+
     with st.container():
         st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
         d_left, d_back, d_out = st.columns(
@@ -786,7 +899,7 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
         )
         with d_left:
             st.markdown(
-                '<div class="admin-title">แดชบอร์ดสรุปข้อมูล ปณอ. 8 จังหวัด</div>',
+                f'<div class="admin-title">{escape(header_title)}</div>',
                 unsafe_allow_html=True,
             )
         with d_back:
@@ -799,11 +912,21 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
                 st.session_state["page"] = "table"
                 st.rerun()
 
-    render_summary_cards(df)
+    render_summary_cards(scoped_df)
 
-    prov_df = build_province_summary(df, code_col)
-    if prov_df.empty:
-        st.info("ไม่พบข้อมูลสำหรับสรุปรายจังหวัด")
+    if is_province_scope:
+        summary_df = build_office_summary_in_province(
+            scoped_df, code_col, lookup_df, province_name
+        )
+        label_col = "รหัสที่ทำการ"
+        rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name}"
+    else:
+        summary_df = build_province_summary(scoped_df, code_col)
+        label_col = "จังหวัด"
+        rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด"
+
+    if summary_df.empty:
+        st.info("ไม่พบข้อมูลสำหรับสรุปในแดชบอร์ด")
         return
 
     chart_styles = {
@@ -828,32 +951,43 @@ def render_dashboard_page(df: pd.DataFrame, code_col: str, user: str) -> None:
                 f'<div class="chart-body">',
                 unsafe_allow_html=True,
             )
-            _render_horizontal_province_chart(prov_df, label, bar_color)
+            _render_horizontal_bar_chart(summary_df, label_col, label, bar_color)
             st.markdown("</div></div>", unsafe_allow_html=True)
 
-    # กราฟที่ 5: รวมทั้งหมดแยกตามจังหวัด เรียงจากมากไปน้อย โทนพาสเทล
+    dynamic_height = (
+        max(310, min(680, len(summary_df) * 28 + 90))
+        if is_province_scope
+        else 310
+    )
     st.markdown(
-        '<div class="chart-card">'
-        '<div class="chart-header chart-header-rose">อันดับรวมทั้งหมดแต่ละจังหวัด</div>'
-        '<div class="chart-body">',
+        f'<div class="chart-card">'
+        f'<div class="chart-header chart-header-rose">{escape(rank_title)}</div>'
+        f'<div class="chart-body">',
         unsafe_allow_html=True,
     )
-    _render_horizontal_province_chart(
-        prov_df,
+    _render_horizontal_bar_chart(
+        summary_df,
+        label_col,
         "รวมทั้งหมด",
         "#f28b82",
-        height=310,
+        height=dynamic_height,
         bar_size=22,
         gradient_by_rank=True,
     )
     st.markdown("</div></div>", unsafe_allow_html=True)
 
-    styled_table = _style_province_table(prov_df)
+    styled_table = _style_summary_table(summary_df, is_province_scope=not is_province_scope)
     st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
-    st.caption(
-        f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
-        "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 46=กาฬสินธุ์)"
-    )
+
+    if is_province_scope:
+        st.caption(
+            f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} (รหัส {province_prefix}xxx) | แสดงเฉพาะที่ทำการในสังกัด"
+        )
+    else:
+        st.caption(
+            f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
+            "(38=บึงกาฬ, 39=หนองบัวลำภู, 40=ขอนแก่น, 41=อุดรธานี, 42=เลย, 43=หนองคาย, 44=มหาสารคาม, 46=กาฬสินธุ์)"
+        )
 
 
 def login_screen(use_service_account: bool, cache_bust: int) -> None:
@@ -863,12 +997,14 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         with st.container(border=True):
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="login-sub">ที่ทำการใช้รหัสตามชีต "รหัสและที่ทำการ" และ Password 1234</div>',
+                '<div class="login-sub">จังหวัดใช้รหัส 2 ตัวหน้า/ชื่อจังหวัด หรือรหัสที่ทำการตามชีต และ Password 1234</div>',
                 unsafe_allow_html=True,
             )
 
             with st.form("login_form"):
-                username = st.text_input("Username", placeholder="เช่น 38000 หรือ 40110").strip()
+                username = st.text_input(
+                    "Username", placeholder="เช่น 40, ขอนแก่น, 40000 หรือ 40110"
+                ).strip()
                 password = st.text_input("Password", type="password", placeholder="1234").strip()
                 submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
@@ -883,7 +1019,13 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
 
     if username.lower() == admin_user.lower():
         if password == ADMIN_PASSWORD:
-            st.session_state["auth"] = {"role": "admin", "user": admin_user, "office_name": ""}
+            st.session_state["auth"] = {
+                "role": "admin",
+                "user": admin_user,
+                "office_name": "",
+                "province_prefix": "",
+                "province_name": "",
+            }
             st.session_state["page"] = "table"
             st.rerun()
         else:
@@ -899,20 +1041,34 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
     )
     if lookup_err or lookup_df.empty:
         st.error(
-            f'ไม่สามารถตรวจสอบรหัสที่ทำการจากชีต "{OFFICE_LOOKUP_SHEET}" ได้'
+            f'ไม่สามารถตรวจสอบรหัสจากชีต "{OFFICE_LOOKUP_SHEET}" ได้'
             + (f": {lookup_err}" if lookup_err else "")
         )
         return
 
+    is_prov, prov_prefix, prov_name = match_province_login(username, lookup_df)
+    if is_prov:
+        st.session_state["auth"] = {
+            "role": "province",
+            "user": f"{prov_prefix} ({prov_name})",
+            "office_name": prov_name,
+            "province_prefix": prov_prefix,
+            "province_name": prov_name,
+        }
+        st.session_state["page"] = "table"
+        st.rerun()
+
     found, matched_code, office_name = match_office_in_lookup(lookup_df, username)
     if not found:
-        st.error(f'ไม่พบรหัสที่ทำการ "{username}" ในชีต "{OFFICE_LOOKUP_SHEET}"')
+        st.error(f'ไม่พบรหัสที่ทำการหรือจังหวัด "{username}" ในชีต "{OFFICE_LOOKUP_SHEET}"')
         return
 
     st.session_state["auth"] = {
         "role": "office",
         "user": matched_code,
         "office_name": office_name,
+        "province_prefix": matched_code[:2],
+        "province_name": PROVINCE_PREFIX_MAP.get(matched_code[:2], ""),
     }
     st.session_state["page"] = "table"
     st.rerun()
@@ -941,6 +1097,8 @@ def main() -> None:
     auth = st.session_state["auth"]
     role = auth["role"]
     user = auth["user"]
+    province_prefix = str(auth.get("province_prefix", "")).strip()
+    province_name = str(auth.get("province_name", "")).strip()
 
     inject_styles(compact_table=st.session_state["compact_table"])
 
@@ -980,8 +1138,16 @@ def main() -> None:
 
     df[code_col] = df[code_col].astype(str).str.strip()
 
-    if role == "admin" and st.session_state["page"] == "dashboard":
-        render_dashboard_page(df, code_col, user)
+    if role in ("admin", "province") and st.session_state["page"] == "dashboard":
+        render_dashboard_page(
+            df,
+            code_col,
+            lookup_df,
+            user,
+            role=role,
+            province_prefix=province_prefix,
+            province_name=province_name,
+        )
         return
 
     if role == "admin":
@@ -1057,6 +1223,50 @@ def main() -> None:
                     st.rerun()
 
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
+    elif role == "province":
+        prov_df = filter_province_rows(df, code_col, province_prefix)
+        code_name_map = build_code_name_map(lookup_df, prov_df, code_col)
+        codes = ["ทั้งหมด"] + sorted([c for c in prov_df[code_col].unique() if c != ""])
+
+        def format_prov_code_option(code_val: str) -> str:
+            if code_val == "ทั้งหมด":
+                return "ทั้งหมด"
+            office_name = code_name_map.get(code_val, "").strip()
+            return f"{code_val} {office_name}" if office_name else code_val
+
+        with st.container():
+            st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
+            left_col, dash_col, lbl_col, filter_col, out_col = st.columns(
+                [1.85, 0.58, 0.45, 1.15, 0.55], vertical_alignment="center"
+            )
+            with left_col:
+                st.markdown(
+                    f'<div class="admin-title">ข้อมูล ปณอ. จังหวัด{escape(province_name)}</div>',
+                    unsafe_allow_html=True,
+                )
+            with dash_col:
+                if st.button("แดชบอร์ด", type="secondary", width="stretch"):
+                    st.session_state["page"] = "dashboard"
+                    st.rerun()
+            with lbl_col:
+                st.markdown(
+                    f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>',
+                    unsafe_allow_html=True,
+                )
+            with filter_col:
+                selected_code = st.selectbox(
+                    f"กรองตาม {code_col}",
+                    codes,
+                    format_func=format_prov_code_option,
+                    label_visibility="collapsed",
+                )
+            with out_col:
+                if st.button("ออกจากระบบ", type="secondary", width="stretch"):
+                    st.session_state.pop("auth", None)
+                    st.session_state["page"] = "table"
+                    st.rerun()
+
+        view_df = prov_df if selected_code == "ทั้งหมด" else prov_df[prov_df[code_col] == selected_code]
     else:
         found, matched_code, _ = match_office_in_lookup(lookup_df, user)
         if not lookup_df.empty and not found:
