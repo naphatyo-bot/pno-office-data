@@ -413,7 +413,7 @@ def inject_styles(compact_table: bool) -> None:
             }}
             .pastel-card {{
                 border-radius: 11px;
-                padding: 9px 13px;
+                padding: 10px 14px;
                 border: 1.5px solid rgba(15, 23, 42, 0.09);
                 box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
                 margin-bottom: 8px;
@@ -439,21 +439,25 @@ def inject_styles(compact_table: bool) -> None:
                 border-left: 4px solid #a78bfa;
             }}
             .pastel-label {{
-                font-size: 0.76rem;
+                font-size: 0.78rem;
                 font-weight: 500;
                 color: #334155;
-                margin-bottom: 2px;
+                margin-bottom: 3px;
             }}
             .pastel-value {{
-                font-size: 1.18rem;
+                font-size: 1.24rem;
                 font-weight: 700;
                 color: #0f172a;
-                line-height: 1.18;
+                line-height: 1.2;
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+                flex-wrap: wrap;
             }}
-            .pastel-sub {{
-                font-size: 0.69rem;
-                color: #64748b;
-                margin-top: 2px;
+            .pastel-unit {{
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: #475569;
             }}
             .login-title {{
                 font-size: 1.35rem;
@@ -477,12 +481,13 @@ def inject_styles(compact_table: bool) -> None:
 
 def render_summary_cards(df: pd.DataFrame) -> None:
     specs = [
-        ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue"),
-        ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint"),
+        ("ค่าบำเหน็จ", ["ค่าบำเหน็จ", "บำเหน็จ"], "pastel-blue", "บาท"),
+        ("ค่าตอบแทนพิเศษ", ["ค่าตอบแทนพิเศษ", "ตอบแทนพิเศษ"], "pastel-mint", "บาท"),
         (
             "ค่าขนส่งถุง(รถยนต์)",
             ["ค่าขนส่งถุง(รถยนต์)", "ค่าขนส่งถุง (รถยนต์)", "ขนส่งถุงรถยนต์"],
             "pastel-peach",
+            "บาท",
         ),
         (
             "ค่า ผช.ต่อเดือน(ประมาณ)",
@@ -494,21 +499,21 @@ def render_summary_cards(df: pd.DataFrame) -> None:
                 "ผช.นำจ่าย",
             ],
             "pastel-lavender",
+            "บาท",
         ),
     ]
 
     cols = st.columns(4)
-    for col_ui, (label, keywords, theme) in zip(cols, specs):
+    for col_ui, (label, keywords, theme, unit) in zip(cols, specs):
         matched_col = find_matching_column(df, keywords)
         total = sum_column(df, matched_col)
         formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
-        sub = f"คอลัมน์: {matched_col}" if matched_col else "ไม่พบคอลัมน์ในชีต"
 
         card_html = (
             f'<div class="pastel-card {theme}">'
             f'<div class="pastel-label">{escape(label)}</div>'
-            f'<div class="pastel-value">{escape(formatted)}</div>'
-            f'<div class="pastel-sub">{escape(sub)}</div>'
+            f'<div class="pastel-value">{escape(formatted)}'
+            f'<span class="pastel-unit">{escape(unit)}</span></div>'
             f"</div>"
         )
         col_ui.markdown(card_html, unsafe_allow_html=True)
