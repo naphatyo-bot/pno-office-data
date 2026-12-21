@@ -562,13 +562,16 @@ def inject_styles(compact_table: bool) -> None:
         ".office-hero-code { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 0.92rem; font-weight: 700; color: #9f1239; background: rgba(255, 255, 255, 0.95); border: 1.5px solid #e58eb0; }"
         "div[data-testid='stButton'] > button[kind='secondary'] { border-radius: 11px !important; border: 1.8px solid #c48ee8 !important; background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important; color: #5b21b6 !important; font-weight: 600 !important; min-height: 34px !important; padding: 0.25rem 0.7rem !important; font-size: 0.84rem !important; white-space: nowrap !important; }"
         ".logout-slot-marker { display: none; }"
-        ".pastel-card { border-radius: 11px; padding: 10px 14px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 8px; }"
+        ".summary-cards-marker { display: none; }"
+        "div[data-testid='stVerticalBlock']:has(.summary-cards-marker) [data-testid='stHorizontalBlock'] { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0.65rem !important; width: 100% !important; }"
+        "div[data-testid='stVerticalBlock']:has(.summary-cards-marker) [data-testid='stColumn'] { width: 100% !important; min-width: 0 !important; flex: 1 1 0 !important; }"
+        ".pastel-card { border-radius: 11px; padding: 10px 14px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 8px; width: 100%; min-width: 0; box-sizing: border-box; }"
         ".pastel-blue { background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%); border-color: #b7d7fa; border-left: 4px solid #60a5fa; }"
         ".pastel-mint { background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%); border-color: #aee3cb; border-left: 4px solid #34d399; }"
         ".pastel-peach { background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%); border-color: #f3ccb0; border-left: 4px solid #fb923c; }"
         ".pastel-lavender { background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%); border-color: #d3c2fa; border-left: 4px solid #a78bfa; }"
-        ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; }"
-        ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; }"
+        ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+        ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
         ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; }"
         ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }"
@@ -596,6 +599,7 @@ def inject_styles(compact_table: bool) -> None:
         "}"
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
+        "  div[data-testid='stVerticalBlock']:has(.summary-cards-marker) [data-testid='stHorizontalBlock'] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }"
         "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
         "  .admin-title { font-size: 0.95rem !important; padding-right: 92px !important; white-space: normal !important; }"
         "  .office-hero-box { min-height: 34px; padding: 5px 10px; gap: 5px; }"
@@ -621,20 +625,22 @@ def _render_logout_button(key_name: str) -> None:
 
 
 def render_summary_cards(df: pd.DataFrame) -> None:
-    cols = st.columns(4)
-    for col_ui, (label, keywords, theme, unit) in zip(cols, SUMMARY_SPECS):
-        matched_col = find_matching_column(df, keywords)
-        total = sum_column(df, matched_col)
-        formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
+    with st.container():
+        st.markdown('<span class="summary-cards-marker"></span>', unsafe_allow_html=True)
+        cols = st.columns(4)
+        for col_ui, (label, keywords, theme, unit) in zip(cols, SUMMARY_SPECS):
+            matched_col = find_matching_column(df, keywords)
+            total = sum_column(df, matched_col)
+            formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
 
-        card_html = (
-            f'<div class="pastel-card {theme}">'
-            f'<div class="pastel-label">{escape(label)}</div>'
-            f'<div class="pastel-value">{escape(formatted)}'
-            f'<span class="pastel-unit">{escape(unit)}</span></div>'
-            f"</div>"
-        )
-        col_ui.markdown(card_html, unsafe_allow_html=True)
+            card_html = (
+                f'<div class="pastel-card {theme}">'
+                f'<div class="pastel-label">{escape(label)}</div>'
+                f'<div class="pastel-value">{escape(formatted)}'
+                f'<span class="pastel-unit">{escape(unit)}</span></div>'
+                f"</div>"
+            )
+            col_ui.markdown(card_html, unsafe_allow_html=True)
 
 
 def _render_horizontal_bar_chart(
