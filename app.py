@@ -15,6 +15,7 @@ SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
 OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
 DEFAULT_DRIVE_FOLDER_NAME = "เอกสาร ปณอ."
+DEFAULT_DRIVE_FOLDER_ID = "1fVLgGay_ummv8dasO6Fuqg5oJulVZpt2"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
@@ -203,62 +204,38 @@ def load_lookup_dataframe(
         return pd.DataFrame(), str(exc)
 
 
-def find_pdf_link_column(df: pd.DataFrame) -> str | None:
-    candidates = [
-        "ลิงก์ PDF",
-        "ลิงค์ PDF",
-        "ไฟล์ PDF",
-        "PDF",
-        "URL PDF",
-        "pdf_url",
-        "drive_link",
-        "ลิงก์",
-    ]
-    col_map = {str(c).strip().lower(): c for c in df.columns}
-    for cand in candidates:
-        found = col_map.get(cand.lower())
-        if found is not None:
-            return found
-    return None
-
-
-def _to_drive_preview_url(raw_url: str) -> str:
-    url = str(raw_url).strip()
-    if not url:
+def _extract_drive_file_id(raw_url_or_id: str) -> str:
+    val = str(raw_url_or_id).strip()
+    if not val:
         return ""
-    m = re.search(r"/file/d/([a-zA-Z0-9_-]+)", url)
+    m = re.search(r"/file/d/([a-zA-Z0-9_-]+)", val)
     if m:
-        return f"https://drive.google.com/file/d/{m.group(1)}/preview"
-    m_id = re.search(r"[?&]id=([a-zA-Z0-9_-]+)", url)
-    if m_id and "drive.google.com" in url:
-        return f"https://drive.google.com/file/d/{m_id.group(1)}/preview"
-    return url
+        return m.group(1)
+    m_id = re.search(r"[?&]id=([a-zA-Z0-9_-]+)", val)
+    if m_id:
+        return m_id.group(1)
+    if re.fullmatch(r"[a-zA-Z0-9_-]{15,}", val):
+        return val
+    return ""
 
 
-def _resolve_pdf_link(
-    row: pd.Series,
-    lookup_df: pd.DataFrame,
-    record_code: str,
-    office_code: str,
-) -> str:
-    main_link_col = find_pdf_link_column(row.to_frame().T)
-    if main_link_col:
-        val = str(row.get(main_link_col, "")).strip()
-        if val.startswith(("http://", "https://")):
-            return val
+def _resolve_pdf_url_by_code(code_val: str) -> str:
+    code_clean = str(code_val).strip()
+    if not code_clean:
+        return ""
 
-    if lookup_df is not None and not lookup_df.empty:
-        l_link_col = find_pdf_link_column(lookup_df)
-        l_code_col = find_code_column(lookup_df)
-        if l_link_col and l_code_col:
-            codes_series = lookup_df[l_code_col].astype(str).str.strip()
-            for code in (record_code, office_code):
-                if code:
-                    matched = lookup_df[codes_series == code]
-                    if not matched.empty:
-                        link_val = str(matched.iloc[0].get(l_link_col, "")).strip()
-                        if link_val.startswith(("http://", "https://")):
-                            return link_val
+    manual_map = st.session_state.get("pdf_code_links", {})
+    if isinstance(manual_map, dict) and code_clean in manual_map:
+        raw = str(manual_map[code_clean]).strip()
+        fid = _extract_drive_file_id(raw)
+        return f"https://drive.google.com/file/d/{fid}/preview" if fid else raw
+
+    secrets_map = st.secrets.get("pdf_links", {})
+    if code_clean in secrets_map:
+        raw = str(secrets_map[code_clean]).strip()
+        fid = _extract_drive_file_id(raw)
+        return f"https://drive.google.com/file/d/{fid}/preview" if fid else raw
+
     return ""
 
 
@@ -283,12 +260,13 @@ def find_code_column(df: pd.DataFrame) -> str | None:
     return None
 
 
-def find_detail_code_column(df: pd.DataFrame) -> str | None:
-    for cand in ["รหัส", "รหัส ปณอ.", "รหัสที่ทำการ", "รหัส ปณ."]:
-        for col in df.columns:
-            if str(col).strip() == cand:
-                return col
-    return find_code_column(df)
+def find_column_c_code(df: pd.DataFrame) -> str:
+    for col in df.columns:
+        if str(col).strip() == "รหัส":
+            return col
+    if len(df.columns) >= 3:
+        return df.columns[2]
+    return find_code_column(df) or df.columns[0]
 
 
 def find_person_column(df: pd.DataFrame) -> str | None:
@@ -729,13 +707,13 @@ def render_person_quick_selector(
     if view_df.empty:
         return
 
-    detail_code_col = find_detail_code_column(view_df) or code_col
+    col_c = find_column_c_code(view_df)
     person_col = find_person_column(view_df)
     office_col = find_office_name_column(view_df)
 
     options: list[tuple[int, str]] = []
     for idx, row in view_df.iterrows():
-        code_val = str(row.get(detail_code_col, "")).strip()
+        code_val = str(row.get(col_c, "")).strip()
         person_val = str(row.get(person_col, "")).strip() if person_col else ""
         office_val = str(row.get(office_col, "")).strip() if office_col else ""
         label_parts = [p for p in (code_val, person_val or office_val) if p]
@@ -776,7 +754,6 @@ def render_person_quick_selector(
 
 def render_person_detail_page(
     df: pd.DataFrame,
-    lookup_df: pd.DataFrame,
     code_col: str,
     user: str,
     role: str,
@@ -791,14 +768,15 @@ def render_person_detail_page(
         return
 
     row = df.loc[selected_idx]
-    detail_code_col = find_detail_code_column(df) or code_col
+    col_c = find_column_c_code(df)
     person_col = find_person_column(df)
     office_col = find_office_name_column(df)
 
-    record_code = str(row.get(detail_code_col, "")).strip()
+    record_code = str(row.get(col_c, "")).strip()
     office_code = str(row.get(code_col, "")).strip()
     person_name = str(row.get(person_col, "")).strip() if person_col else ""
     office_name = str(row.get(office_col, "")).strip() if office_col else ""
+    expected_pdf_name = f"{record_code}.pdf" if record_code else "document.pdf"
 
     title_text = person_name or office_name or record_code or "รายละเอียด ปณอ."
 
@@ -818,7 +796,7 @@ def render_person_detail_page(
             _render_logout_button("detail_logout_btn")
 
     meta_items = [
-        ("รหัส", record_code or "-", "pastel-blue"),
+        ("รหัส (คอลัมน์ C)", record_code or "-", "pastel-blue"),
         ("ปณอ.", office_name or "-", "pastel-mint"),
         ("ชื่อผู้รับตั้ง", person_name or "-", "pastel-peach"),
         (
@@ -850,8 +828,8 @@ def render_person_detail_page(
         "</div></div>"
     )
 
-    pdf_url = _resolve_pdf_link(row, lookup_df, record_code, office_code)
-    preview_url = _to_drive_preview_url(pdf_url)
+    pdf_url = _resolve_pdf_url_by_code(record_code)
+    folder_url = f"https://drive.google.com/drive/folders/{DEFAULT_DRIVE_FOLDER_ID}"
 
     col_left, col_right = st.columns([1.0, 1.55], gap="medium")
 
@@ -859,29 +837,43 @@ def render_person_detail_page(
         st.markdown(left_card_html, unsafe_allow_html=True)
 
     with col_right:
-        st.markdown('<div class="detail-meta-card">', unsafe_allow_html=True)
-        st.markdown(f"**เอกสาร PDF (โฟลเดอร์ `{DEFAULT_DRIVE_FOLDER_NAME}`)**")
+        st.markdown(
+            f'<div style="font-weight:700;margin-bottom:6px;">เอกสาร PDF (โฟลเดอร์ {escape(DEFAULT_DRIVE_FOLDER_NAME)} · ชื่อไฟล์ {escape(expected_pdf_name)})</div>',
+            unsafe_allow_html=True,
+        )
 
         if not pdf_url:
             st.warning(
-                "ยังไม่พบลิงก์ PDF ของรายการนี้ในชีต กรุณาเพิ่มคอลัมน์ `ลิงก์ PDF` "
-                "(หรือ `ไฟล์ PDF`) ในชีตหลักหรือชีต `รหัสและที่ทำการ`"
+                f"ยังไม่ได้ผูกไฟล์ `{expected_pdf_name}` กับรหัส `{record_code}` ในแอป "
+                "(โหมดไม่ใช้ Drive API จะค้นหารายชื่อไฟล์ในโฟลเดอร์เองไม่ได้)"
             )
+            st.link_button(f"เปิดโฟลเดอร์ {DEFAULT_DRIVE_FOLDER_NAME}", folder_url)
+            if role == "admin":
+                raw_input = st.text_input(
+                    f"วางลิงก์หรือ File ID ของ {expected_pdf_name}",
+                    key=f"pdf_bind_{record_code}",
+                ).strip()
+                if st.button("บันทึกลิงก์รหัสนี้", key=f"save_pdf_{record_code}", type="primary"):
+                    fid = _extract_drive_file_id(raw_input)
+                    links = dict(st.session_state.get("pdf_code_links", {}))
+                    links[record_code] = (
+                        f"https://drive.google.com/file/d/{fid}/preview" if fid else raw_input
+                    )
+                    st.session_state["pdf_code_links"] = links
+                    st.rerun()
         else:
             top_a, top_b = st.columns([3.0, 1.5], vertical_alignment="center")
             with top_a:
-                st.caption(f"ลิงก์ที่เชื่อม: {pdf_url}")
+                st.caption(f"ไฟล์: {expected_pdf_name}")
             with top_b:
                 st.link_button("เปิด PDF ในแท็บใหม่", pdf_url, width="stretch")
 
             iframe_html = (
-                f'<iframe src="{escape(preview_url)}" '
+                f'<iframe src="{escape(pdf_url)}" '
                 'width="100%" height="560" allow="autoplay" '
                 'style="border:1px solid #cbd5e1;border-radius:8px;"></iframe>'
             )
             st.markdown(iframe_html, unsafe_allow_html=True)
-            st.caption("หากตัวฝังหน้าเว็บไม่แสดง ให้กดปุ่ม 'เปิด PDF ในแท็บใหม่' หรือตรวจสิทธิ์การแชร์ไฟล์ใน Google Drive")
-        st.markdown("</div>", unsafe_allow_html=True)
 
     st.caption(f"ผู้ใช้งาน: {user} | สิทธิ์: {role}")
 
@@ -1202,6 +1194,7 @@ def main() -> None:
     st.session_state.setdefault("gid", DEFAULT_GID)
     st.session_state.setdefault("lookup_sheet_name", OFFICE_LOOKUP_SHEET)
     st.session_state.setdefault("worksheet_name", "")
+    st.session_state.setdefault("pdf_code_links", {})
     st.session_state.setdefault("page", "table")
 
     use_service_account = "gcp_service_account" in st.secrets
@@ -1261,7 +1254,6 @@ def main() -> None:
     if st.session_state["page"] == "detail":
         render_person_detail_page(
             df,
-            lookup_df,
             code_col,
             user=user,
             role=role,
