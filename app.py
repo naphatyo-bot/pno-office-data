@@ -570,15 +570,12 @@ def inject_styles(compact_table: bool) -> None:
         ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
         ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
-        ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; width: 100% !important; box-sizing: border-box; }"
-        ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }"
+        ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-radius: 11px 11px 0 0; border: 1px solid rgba(15, 23, 42, 0.08); margin-bottom: 4px; width: 100%; box-sizing: border-box; }"
         ".chart-header-blue { background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%); border-left: 4px solid #60a5fa; }"
         ".chart-header-mint { background: linear-gradient(90deg, #d7f5e8 0%, #ecfaf3 100%); border-left: 4px solid #34d399; }"
         ".chart-header-peach { background: linear-gradient(90deg, #ffe7d4 0%, #fff4eb 100%); border-left: 4px solid #fb923c; }"
         ".chart-header-lavender { background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%); border-left: 4px solid #a78bfa; }"
         ".chart-header-rose { background: linear-gradient(90deg, #fde8e8 0%, #fef6dc 50%, #e4f7ec 100%); border-left: 4px solid #f28b82; }"
-        ".chart-body { padding: 8px 12px 4px 12px; width: 100% !important; box-sizing: border-box; }"
-        "[data-testid='stVegaLiteChart'], [data-testid='stVegaLiteChart'] > div, [data-testid='stVegaLiteChart'] iframe, [data-testid='stVegaLiteChart'] canvas { width: 100% !important; max-width: 100% !important; }"
         ".login-box-marker { display: none; }"
         "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
         ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
@@ -731,9 +728,9 @@ def _render_horizontal_bar_chart(
             .configure_view(stroke=None)
         )
         try:
-            st.altair_chart(chart, use_container_width=True)
-        except TypeError:
             st.altair_chart(chart, width="stretch")
+        except TypeError:
+            st.altair_chart(chart, use_container_width=True)
     else:
         ordered_plot = plot_df.set_index("รายการ").loc[item_order, ["มูลค่า"]]
         st.bar_chart(ordered_plot, horizontal=True, height=height)
@@ -840,7 +837,7 @@ def render_dashboard_page(
         card_header = f"{label} 7 อันดับแรก บาท" if is_province_scope else f"{label} บาท"
         with slot:
             st.markdown(
-                f'<div class="chart-card"><div class="chart-header {header_cls}">{escape(card_header)}</div><div class="chart-body">',
+                f'<div class="chart-header {header_cls}">{escape(card_header)}</div>',
                 unsafe_allow_html=True,
             )
             _render_horizontal_bar_chart(
@@ -852,11 +849,10 @@ def render_dashboard_page(
                 bar_size=card_bar_size,
                 top_n=top_n_for_cards,
             )
-            st.markdown("</div></div>", unsafe_allow_html=True)
 
     dynamic_height = max(310, min(680, len(summary_df) * 28 + 90)) if is_province_scope else 310
     st.markdown(
-        f'<div class="chart-card"><div class="chart-header chart-header-rose">{escape(rank_title)}</div><div class="chart-body">',
+        f'<div class="chart-header chart-header-rose">{escape(rank_title)}</div>',
         unsafe_allow_html=True,
     )
     _render_horizontal_bar_chart(
@@ -868,13 +864,12 @@ def render_dashboard_page(
         bar_size=22,
         gradient_by_rank=True,
     )
-    st.markdown("</div></div>", unsafe_allow_html=True)
 
     styled_table = _style_summary_table(summary_df, is_province_scope=not is_province_scope)
     try:
-        st.dataframe(styled_table, use_container_width=True, hide_index=True, height=360)
-    except TypeError:
         st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
+    except TypeError:
+        st.dataframe(styled_table, use_container_width=True, hide_index=True, height=360)
 
     if is_province_scope:
         st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col}")
@@ -895,9 +890,9 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
             username = st.text_input("Username").strip()
             password = st.text_input("Password", type="password").strip()
             try:
-                submitted = st.form_submit_button("เข้าสู่ระบบ", use_container_width=True)
-            except TypeError:
                 submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
+            except TypeError:
+                submitted = st.form_submit_button("เข้าสู่ระบบ", use_container_width=True)
 
     if not submitted:
         return
@@ -1171,7 +1166,7 @@ def main() -> None:
             try:
                 st.dataframe(
                     view_df,
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                     column_config=col_config,
                     height=compact_height,
@@ -1179,7 +1174,7 @@ def main() -> None:
             except TypeError:
                 st.dataframe(
                     view_df,
-                    width="stretch",
+                    use_container_width=True,
                     hide_index=True,
                     column_config=col_config,
                     height=compact_height,
@@ -1195,7 +1190,7 @@ def main() -> None:
     try:
         st.dataframe(
             view_df,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             column_config=col_config,
             height=580,
@@ -1203,7 +1198,7 @@ def main() -> None:
     except TypeError:
         st.dataframe(
             view_df,
-            width="stretch",
+            use_container_width=True,
             hide_index=True,
             column_config=col_config,
             height=580,
