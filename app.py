@@ -549,9 +549,9 @@ def inject_styles(compact_table: bool) -> None:
         "html, body, [class*='css'], .stMarkdown, .stTextInput, .stSelectbox, button { font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important; }"
         "[data-testid='stSidebar'], [data-testid='collapsedControl'] { display: none !important; width: 0 !important; }"
         "header[data-testid='stHeader'] { background: transparent !important; border-bottom: 1px solid rgba(196, 138, 212, 0.25) !important; height: 2.85rem !important; }"
-        ".block-container { padding-top: 3.35rem !important; padding-bottom: 1.0rem !important; padding-left: 1.25rem !important; padding-right: 1.25rem !important; max-width: 100% !important; }"
+        ".block-container { padding-top: 3.35rem !important; padding-bottom: 1.0rem !important; padding-left: 1.25rem !important; padding-right: 1.25rem !important; max-width: 100% !important; width: 100% !important; }"
         ".admin-header-marker { display: none; }"
-        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) { position: relative; background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%); border: 2px solid #c48ad4 !important; border-radius: 14px; padding: 8px 14px; margin-top: 2px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
+        "div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) { position: relative; background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%); border: 2px solid #c48ad4 !important; border-radius: 14px; padding: 8px 14px; margin-top: 2px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); width: 100% !important; }"
         ".admin-title { font-size: 1.12rem; font-weight: 700; color: #1e3a8a; margin: 0; line-height: 1.2; white-space: nowrap; }"
         ".admin-filter-inline { font-size: 0.76rem; font-weight: 600; color: #9f1239; text-align: right; white-space: nowrap; }"
         ".office-hero-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 13px; background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%); border: 2px solid #c48ad4 !important; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
@@ -570,22 +570,23 @@ def inject_styles(compact_table: bool) -> None:
         ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
         ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
-        ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; }"
+        ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; width: 100% !important; box-sizing: border-box; }"
         ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }"
         ".chart-header-blue { background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%); border-left: 4px solid #60a5fa; }"
         ".chart-header-mint { background: linear-gradient(90deg, #d7f5e8 0%, #ecfaf3 100%); border-left: 4px solid #34d399; }"
         ".chart-header-peach { background: linear-gradient(90deg, #ffe7d4 0%, #fff4eb 100%); border-left: 4px solid #fb923c; }"
         ".chart-header-lavender { background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%); border-left: 4px solid #a78bfa; }"
         ".chart-header-rose { background: linear-gradient(90deg, #fde8e8 0%, #fef6dc 50%, #e4f7ec 100%); border-left: 4px solid #f28b82; }"
-        ".chart-body { padding: 8px 12px 4px 12px; }"
+        ".chart-body { padding: 8px 12px 4px 12px; width: 100% !important; box-sizing: border-box; }"
+        "[data-testid='stVegaLiteChart'], [data-testid='stVegaLiteChart'] > div, [data-testid='stVegaLiteChart'] iframe, [data-testid='stVegaLiteChart'] canvas { width: 100% !important; max-width: 100% !important; }"
         ".login-box-marker { display: none; }"
         "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
         ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
         "@media (min-width: 769px) {"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stHorizontalBlock'] { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.45rem !important; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:first-child { flex: 0 0 auto !important; width: auto !important; display: flex !important; align-items: center !important; gap: 10px !important; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:nth-child(2) { flex: 0 0 auto !important; width: auto !important; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; display: flex !important; justify-content: flex-end !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stHorizontalBlock'] { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.45rem !important; width: 100% !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:first-child { flex: 0 0 auto !important; width: auto !important; display: flex !important; align-items: center !important; gap: 10px !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:nth-child(2) { flex: 0 0 auto !important; width: auto !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; display: flex !important; justify-content: flex-end !important; }"
         "  .admin-filter-box { flex: 0 0 auto !important; display: flex !important; align-items: center !important; gap: 8px !important; margin-left: 16px !important; }"
         "  .admin-filter-box [data-testid='stHorizontalBlock'] { gap: 0.35rem !important; }"
         "  .admin-filter-box [data-testid='stSelectbox'] { width: 210px !important; max-width: 210px !important; }"
@@ -597,15 +598,15 @@ def inject_styles(compact_table: bool) -> None:
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
         "  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
         "  .admin-title { font-size: 0.95rem !important; padding-right: 92px !important; white-space: normal !important; }"
         "  .office-hero-box { min-height: 34px; padding: 5px 10px; gap: 5px; }"
         "  .office-hero-prefix, .office-hero-name { font-size: 0.86rem; }"
         "  .office-hero-code { font-size: 0.76rem; padding: 1px 7px; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stHorizontalBlock'] { flex-wrap: wrap !important; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { position: absolute !important; top: 10px !important; right: 12px !important; width: auto !important; min-width: 0 !important; flex: 0 0 auto !important; z-index: 10; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) button { min-height: 28px !important; height: 28px !important; padding: 2px 9px !important; font-size: 0.74rem !important; border-radius: 8px !important; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:nth-child(2) { margin-top: 8px !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stHorizontalBlock'] { flex-wrap: wrap !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { position: absolute !important; top: 10px !important; right: 12px !important; width: auto !important; min-width: 0 !important; flex: 0 0 auto !important; z-index: 10; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) button { min-height: 28px !important; height: 28px !important; padding: 2px 9px !important; font-size: 0.74rem !important; border-radius: 8px !important; }"
+        "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:nth-child(2) { margin-top: 8px !important; }"
         "}"
         + table_css
         + "</style>"
@@ -703,7 +704,7 @@ def _render_horizontal_bar_chart(
                 "รายการ:N",
                 sort=item_order,
                 title=None,
-                axis=alt.Axis(labelAngle=0, labelLimit=240, labelFontSize=12),
+                axis=alt.Axis(labelAngle=0, labelLimit=180, labelFontSize=12),
             ),
             x=alt.X(
                 "มูลค่า:Q",
@@ -724,8 +725,15 @@ def _render_horizontal_bar_chart(
             color="#0f172a",
         ).encode(text=alt.Text("มูลค่า:Q", format=",.0f"))
 
-        chart = (bars + labels).properties(height=height)
-        st.altair_chart(chart, width="stretch")
+        chart = (
+            (bars + labels)
+            .properties(width="container", height=height)
+            .configure_view(stroke=None)
+        )
+        try:
+            st.altair_chart(chart, use_container_width=True)
+        except TypeError:
+            st.altair_chart(chart, width="stretch")
     else:
         ordered_plot = plot_df.set_index("รายการ").loc[item_order, ["มูลค่า"]]
         st.bar_chart(ordered_plot, horizontal=True, height=height)
@@ -823,8 +831,8 @@ def render_dashboard_page(
         "pastel-lavender": ("#a78bfa", "chart-header-lavender"),
     }
 
-    row1_left, row1_right = st.columns(2)
-    row2_left, row2_right = st.columns(2)
+    row1_left, row1_right = st.columns(2, gap="medium")
+    row2_left, row2_right = st.columns(2, gap="medium")
     chart_slots = [row1_left, row1_right, row2_left, row2_right]
 
     for slot, (label, _, theme, _) in zip(chart_slots, SUMMARY_SPECS):
@@ -863,7 +871,10 @@ def render_dashboard_page(
     st.markdown("</div></div>", unsafe_allow_html=True)
 
     styled_table = _style_summary_table(summary_df, is_province_scope=not is_province_scope)
-    st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
+    try:
+        st.dataframe(styled_table, use_container_width=True, hide_index=True, height=360)
+    except TypeError:
+        st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
 
     if is_province_scope:
         st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col}")
@@ -883,7 +894,10 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
             username = st.text_input("Username").strip()
             password = st.text_input("Password", type="password").strip()
-            submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
+            try:
+                submitted = st.form_submit_button("เข้าสู่ระบบ", use_container_width=True)
+            except TypeError:
+                submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
     if not submitted:
         return
@@ -993,7 +1007,7 @@ def main() -> None:
         st.error("ไม่พบคอลัมน์รหัสในชีต รองรับ รหัส ปณ. รหัสไปรษณีย์ รหัสที่ทำการ รหัส")
         if role == "admin":
             st.caption(f"คอลัมน์ที่พบ: {list(df.columns)}")
-            st.dataframe(df.head(5), width="stretch", hide_index=True)
+            st.dataframe(df.head(5), hide_index=True)
         return
 
     df[code_col] = df[code_col].astype(str).str.strip()
@@ -1154,13 +1168,22 @@ def main() -> None:
                 for col in view_df.columns
             }
             compact_height = min(580, max(190, (len(view_df) + 1) * 38 + 24))
-            st.dataframe(
-                view_df,
-                width="stretch",
-                hide_index=True,
-                column_config=col_config,
-                height=compact_height,
-            )
+            try:
+                st.dataframe(
+                    view_df,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config=col_config,
+                    height=compact_height,
+                )
+            except TypeError:
+                st.dataframe(
+                    view_df,
+                    width="stretch",
+                    hide_index=True,
+                    column_config=col_config,
+                    height=compact_height,
+                )
         return
 
     render_summary_cards(view_df)
@@ -1169,13 +1192,22 @@ def main() -> None:
         col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
         for col in view_df.columns
     }
-    st.dataframe(
-        view_df,
-        width="stretch",
-        hide_index=True,
-        column_config=col_config,
-        height=580,
-    )
+    try:
+        st.dataframe(
+            view_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config=col_config,
+            height=580,
+        )
+    except TypeError:
+        st.dataframe(
+            view_df,
+            width="stretch",
+            hide_index=True,
+            column_config=col_config,
+            height=580,
+        )
 
     if role == "admin":
         st.caption(f"ลิงก์ต้นฉบับ: https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit?gid={gid}#gid={gid}")
