@@ -865,8 +865,8 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         with st.form("login_form"):
             st.markdown('<span class="login-box-marker"></span>', unsafe_allow_html=True)
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
-            username = st.text_input("Username", placeholder="เช่น 40000, ขอนแก่น หรือ 40000105").strip()
-            password = st.text_input("Password", type="password", placeholder="1234").strip()
+            username = st.text_input("Username").strip()
+            password = st.text_input("Password", type="password").strip()
             submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
     if not submitted:
@@ -889,11 +889,11 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
             st.session_state["page"] = "table"
             st.rerun()
         else:
-            st.error("รหัสผ่าน Admin ไม่ถูกต้อง (ต้องใช้ 1234)")
+            st.error("รหัสผ่าน Admin ไม่ถูกต้อง")
             return
 
     if password != OFFICE_PASSWORD:
-        st.error("Password ไม่ถูกต้อง (ต้องใช้ 1234)")
+        st.error("Password ไม่ถูกต้อง")
         return
 
     lookup_df, lookup_err = load_lookup_dataframe(use_service_account, OFFICE_LOOKUP_SHEET, cache_bust)
