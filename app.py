@@ -1,3 +1,4 @@
+import base64
 from html import escape
 from io import StringIO
 import re
@@ -14,6 +15,7 @@ except Exception:  # pragma: no cover
 SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
 OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
+DEFAULT_DRIVE_FOLDER_NAME = "เอกสาร ปณอ."
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
@@ -94,6 +96,15 @@ def get_admin_username() -> str:
         auth_cfg.get("admin_username")
         or st.secrets.get("admin_username")
         or "admin"
+    ).strip()
+
+
+def get_default_drive_folder_id() -> str:
+    drive_cfg = st.secrets.get("drive", {})
+    return str(
+        drive_cfg.get("folder_id")
+        or st.secrets.get("drive_folder_id")
+        or ""
     ).strip()
 
 
@@ -202,6 +213,106 @@ def load_lookup_dataframe(
         return pd.DataFrame(), str(exc)
 
 
+def _get_drive_service():
+    from google.oauth2.service_account import Credentials
+    from googleapiclient.discovery import build
+
+    scopes = ["https://www.googleapis.com/auth/drive.readonly"]
+    creds = Credentials.from_service_account_info(
+        dict(st.secrets["gcp_service_account"]), scopes=scopes
+    )
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+
+@st.cache_data(ttl=300, show_spinner="กำลังค้นหาไฟล์ PDF ในโฟลเดอร์...")
+def list_drive_pdfs(folder_id: str, cache_bust: int) -> tuple[list[dict[str, str]], str]:
+    clean_folder_id = str(folder_id).strip()
+    if not clean_folder_id:
+        return [], "ยังไม่ได้ระบุ Folder ID ของโฟลเดอร์เอกสาร ปณอ."
+    if "gcp_service_account" not in st.secrets:
+        return [], "ไม่พบ gcp_service_account ใน st.secrets"
+
+    try:
+        service = _get_drive_service()
+        query = (
+            f"'{clean_folder_id}' in parents and trashed = false "
+            "and (mimeType = 'application/pdf' or name contains '.pdf')"
+        )
+        files: list[dict[str, str]] = []
+        page_token: str | None = None
+        while True:
+            resp = (
+                service.files()
+                .list(
+                    q=query,
+                    fields="nextPageToken, files(id, name, webViewLink, size)",
+                    pageSize=200,
+                    pageToken=page_token,
+                )
+                .execute()
+            )
+            files.extend(resp.get("files", []))
+            page_token = resp.get("nextPageToken")
+            if not page_token:
+                break
+        return files, ""
+    except Exception as exc:
+        return [], str(exc)
+
+
+@st.cache_data(ttl=300, show_spinner="กำลังดาวน์โหลดไฟล์ PDF...")
+def download_drive_pdf_bytes(file_id: str, cache_bust: int) -> tuple[bytes, str]:
+    from googleapiclient.http import MediaIoBaseDownload
+    from io import BytesIO
+
+    try:
+        service = _get_drive_service()
+        request = service.files().get_media(fileId=file_id)
+        buf = BytesIO()
+        downloader = MediaIoBaseDownload(buf, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+        return buf.getvalue(), ""
+    except Exception as exc:
+        return b"", str(exc)
+
+
+def _normalize_match_text(text: str) -> str:
+    return re.sub(r"[\s\(\)\[\]\.\-_]+", "", str(text).lower()).strip()
+
+
+def find_matching_pdf(
+    files: list[dict[str, str]],
+    record_code: str,
+    office_code: str,
+    office_name: str,
+    person_name: str,
+) -> dict[str, str] | None:
+    if not files:
+        return None
+
+    candidates = [str(x).strip() for x in (record_code, office_code) if str(x).strip()]
+    for code in candidates:
+        code_re = re.compile(rf"(?<!\d){re.escape(code)}(?!\d)")
+        for f in files:
+            if code_re.search(str(f.get("name", ""))):
+                return f
+
+    targets = [
+        _normalize_match_text(x)
+        for x in (office_name, person_name)
+        if _normalize_match_text(x)
+    ]
+    for f in files:
+        base = re.sub(r"\.pdf$", "", str(f.get("name", "")), flags=re.IGNORECASE)
+        base_norm = _normalize_match_text(base)
+        if any(t in base_norm or base_norm in t for t in targets):
+            return f
+
+    return None
+
+
 def find_code_column(df: pd.DataFrame) -> str | None:
     priority_candidates = [
         "รหัส ปณ.",
@@ -220,6 +331,22 @@ def find_code_column(df: pd.DataFrame) -> str | None:
             return found
     if len(df.columns) >= 2:
         return df.columns[1]
+    return None
+
+
+def find_detail_code_column(df: pd.DataFrame) -> str | None:
+    for cand in ["รหัส", "รหัส ปณอ.", "รหัสที่ทำการ", "รหัส ปณ."]:
+        for col in df.columns:
+            if str(col).strip() == cand:
+                return col
+    return find_code_column(df)
+
+
+def find_person_column(df: pd.DataFrame) -> str | None:
+    for cand in ["ชื่อผู้รับตั้ง", "ผู้รับตั้ง", "ชื่อ-นามสกุล", "ชื่อ"]:
+        for col in df.columns:
+            if str(col).strip() == cand:
+                return col
     return None
 
 
@@ -571,6 +698,8 @@ def inject_styles(compact_table: bool) -> None:
         ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
         ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
+        ".detail-bar { background: #fbf7ff; border: 1.5px solid #d8b4fe; border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }"
+        ".detail-meta-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }"
         ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; }"
         ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }"
         ".chart-header-blue { background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%); border-left: 4px solid #60a5fa; }"
@@ -618,6 +747,7 @@ def _render_logout_button(key_name: str) -> None:
     st.markdown('<span class="logout-slot-marker"></span>', unsafe_allow_html=True)
     if st.button("ออกจากระบบ", key=key_name, type="secondary"):
         st.session_state.pop("auth", None)
+        st.session_state.pop("selected_detail_idx", None)
         st.session_state["page"] = "table"
         st.rerun()
 
@@ -637,6 +767,200 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         )
     cards_html.append("</div>")
     st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+
+def render_person_quick_selector(
+    view_df: pd.DataFrame,
+    code_col: str,
+    key_prefix: str,
+) -> None:
+    if view_df.empty:
+        return
+
+    detail_code_col = find_detail_code_column(view_df) or code_col
+    person_col = find_person_column(view_df)
+    office_col = find_office_name_column(view_df)
+
+    options: list[tuple[int, str]] = []
+    for idx, row in view_df.iterrows():
+        code_val = str(row.get(detail_code_col, "")).strip()
+        person_val = str(row.get(person_col, "")).strip() if person_col else ""
+        office_val = str(row.get(office_col, "")).strip() if office_col else ""
+        label_parts = [p for p in (code_val, person_val or office_val) if p]
+        label = " - ".join(label_parts) if label_parts else f"แถวที่ {idx}"
+        options.append((int(idx), label))
+
+    idx_list = [i for i, _ in options]
+    label_map = {i: lbl for i, lbl in options}
+
+    current_idx = st.session_state.get("selected_detail_idx")
+    if current_idx not in label_map:
+        current_idx = idx_list[0]
+
+    with st.container():
+        st.markdown('<div class="detail-bar">', unsafe_allow_html=True)
+        c_lbl, c_sel, c_btn = st.columns([1.4, 4.2, 1.6], vertical_alignment="center")
+        with c_lbl:
+            st.markdown(
+                '<div class="admin-filter-inline" style="text-align:left;">เปิดรายละเอียด & PDF</div>',
+                unsafe_allow_html=True,
+            )
+        with c_sel:
+            chosen_idx = st.selectbox(
+                "เลือกรายชื่อผู้รับตั้ง",
+                idx_list,
+                index=idx_list.index(current_idx),
+                format_func=lambda x: label_map.get(x, str(x)),
+                key=f"{key_prefix}_person_select",
+                label_visibility="collapsed",
+            )
+        with c_btn:
+            if st.button("ดูข้อมูล & PDF", key=f"{key_prefix}_open_detail", type="primary"):
+                st.session_state["selected_detail_idx"] = int(chosen_idx)
+                st.session_state["page"] = "detail"
+                st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+
+def render_person_detail_page(
+    df: pd.DataFrame,
+    code_col: str,
+    user: str,
+    role: str,
+    province_name: str = "",
+) -> None:
+    drive_folder_id = st.session_state.get("drive_folder_id") or get_default_drive_folder_id()
+    cache_bust = st.session_state.get("cache_bust", 0)
+
+    selected_idx = st.session_state.get("selected_detail_idx")
+    if selected_idx is None or selected_idx not in df.index:
+        st.warning("ไม่พบรายการที่เลือก กรุณากลับไปหน้าข้อมูล")
+        if st.button("กลับหน้าข้อมูล", key="detail_missing_back", type="secondary"):
+            st.session_state["page"] = "table"
+            st.rerun()
+        return
+
+    row = df.loc[selected_idx]
+    detail_code_col = find_detail_code_column(df) or code_col
+    person_col = find_person_column(df)
+    office_col = find_office_name_column(df)
+
+    record_code = str(row.get(detail_code_col, "")).strip()
+    office_code = str(row.get(code_col, "")).strip()
+    person_name = str(row.get(person_col, "")).strip() if person_col else ""
+    office_name = str(row.get(office_col, "")).strip() if office_col else ""
+
+    title_text = person_name or office_name or record_code or "รายละเอียด ปณอ."
+
+    with st.container():
+        st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
+        d_left, d_back, d_out = st.columns([2.8, 1.0, 1.15], vertical_alignment="center")
+        with d_left:
+            st.markdown(
+                f'<div class="admin-title">รายละเอียด: {escape(title_text)}</div>',
+                unsafe_allow_html=True,
+            )
+        with d_back:
+            if st.button("กลับหน้าข้อมูล", key="detail_back_btn", type="secondary"):
+                st.session_state["page"] = "table"
+                st.rerun()
+        with d_out:
+            _render_logout_button("detail_logout_btn")
+
+    info_cols = st.columns(4)
+    meta_items = [
+        ("รหัส", record_code or "-"),
+        ("ปณอ.", office_name or "-"),
+        ("ชื่อผู้รับตั้ง", person_name or "-"),
+        ("รหัส ปณ. / สิทธิ์", office_code or (f"จังหวัด{province_name}" if province_name else role)),
+    ]
+    for col_ui, (k, v) in zip(info_cols, meta_items):
+        col_ui.markdown(
+            f'<div class="pastel-card pastel-blue">'
+            f'<div class="pastel-label">{escape(k)}</div>'
+            f'<div class="pastel-value" style="font-size:1.0rem;">{escape(v)}</div>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+    left_panel, right_panel = st.columns([1.0, 1.35])
+
+    with left_panel:
+        st.markdown('<div class="detail-meta-card">', unsafe_allow_html=True)
+        st.markdown("**ข้อมูลจากชีตหลัก**")
+        kv_rows = [{"หัวข้อ": str(c), "ข้อมูล": str(row[c])} for c in df.columns]
+        st.dataframe(pd.DataFrame(kv_rows), width="stretch", hide_index=True, height=560)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    with right_panel:
+        st.markdown('<div class="detail-meta-card">', unsafe_allow_html=True)
+        st.markdown(f"**ไฟล์ PDF จากโฟลเดอร์ `{DEFAULT_DRIVE_FOLDER_NAME}`**")
+
+        pdf_files, pdf_err = list_drive_pdfs(drive_folder_id, cache_bust)
+        if pdf_err:
+            st.error(f"ไม่สามารถอ่านโฟลเดอร์ใน Google Drive ได้: {pdf_err}")
+            st.caption(
+                "ตรวจสอบว่าแชร์โฟลเดอร์ 'เอกสาร ปณอ.' ให้ Service Account แล้ว "
+                "และกรอก Folder ID ใน [drive] folder_id หรือเมนูตั้งค่าของ Admin"
+            )
+            st.markdown("</div>", unsafe_allow_html=True)
+        else:
+            matched_pdf = find_matching_pdf(
+                pdf_files,
+                record_code=record_code,
+                office_code=office_code,
+                office_name=office_name,
+                person_name=person_name,
+            )
+
+            if not matched_pdf:
+                st.warning(
+                    f"ไม่พบไฟล์ PDF ที่ตรงกับรหัส `{record_code}` หรือชื่อ `{office_name}` ในโฟลเดอร์นี้"
+                )
+                if pdf_files:
+                    st.caption("ไฟล์ PDF ที่มีในโฟลเดอร์:")
+                    st.dataframe(
+                        pd.DataFrame([{"ชื่อไฟล์": f.get("name", "")} for f in pdf_files]),
+                        width="stretch",
+                        hide_index=True,
+                        height=220,
+                    )
+                st.markdown("</div>", unsafe_allow_html=True)
+            else:
+                file_id = matched_pdf.get("id", "")
+                file_name = matched_pdf.get("name", "document.pdf")
+                web_link = matched_pdf.get("webViewLink", "")
+
+                top_a, top_b = st.columns([3.2, 1.3], vertical_alignment="center")
+                with top_a:
+                    st.markdown(f"**ไฟล์ที่พบ:** `{file_name}`")
+                with top_b:
+                    if web_link:
+                        st.link_button("เปิดใน Drive", web_link, width="stretch")
+
+                pdf_bytes, dl_err = download_drive_pdf_bytes(file_id, cache_bust)
+                if dl_err or not pdf_bytes:
+                    st.error(f"ดาวน์โหลดไฟล์ PDF ไม่สำเร็จ: {dl_err}")
+                else:
+                    st.download_button(
+                        "ดาวน์โหลด PDF",
+                        data=pdf_bytes,
+                        file_name=file_name,
+                        mime="application/pdf",
+                        key="detail_dl_pdf",
+                    )
+                    if hasattr(st, "pdf"):
+                        st.pdf(pdf_bytes, height=560)
+                    else:
+                        b64_pdf = base64.b64encode(pdf_bytes).decode("utf-8")
+                        iframe_html = (
+                            f'<iframe src="data:application/pdf;base64,{b64_pdf}" '
+                            'width="100%" height="560" style="border:1px solid #cbd5e1;border-radius:8px;"></iframe>'
+                        )
+                        st.markdown(iframe_html, unsafe_allow_html=True)
+                st.markdown("</div>", unsafe_allow_html=True)
+
+    st.caption(f"ผู้ใช้งาน: {user} | สิทธิ์: {role}")
 
 
 def _render_horizontal_bar_chart(
@@ -955,6 +1279,7 @@ def main() -> None:
     st.session_state.setdefault("gid", DEFAULT_GID)
     st.session_state.setdefault("lookup_sheet_name", OFFICE_LOOKUP_SHEET)
     st.session_state.setdefault("worksheet_name", "")
+    st.session_state.setdefault("drive_folder_id", get_default_drive_folder_id())
     st.session_state.setdefault("page", "table")
 
     use_service_account = "gcp_service_account" in st.secrets
@@ -1011,6 +1336,16 @@ def main() -> None:
         )
         return
 
+    if st.session_state["page"] == "detail":
+        render_person_detail_page(
+            df,
+            code_col,
+            user=user,
+            role=role,
+            province_name=province_name,
+        )
+        return
+
     if role == "admin":
         code_name_map = build_code_name_map(lookup_df, df, code_col)
         codes = ["ทั้งหมด"] + sorted([c for c in df[code_col].unique() if c != ""])
@@ -1058,13 +1393,20 @@ def main() -> None:
                             if use_service_account
                             else ""
                         )
+                        new_folder_id = st.text_input(
+                            "Folder ID โฟลเดอร์เอกสาร ปณอ.",
+                            value=st.session_state.get("drive_folder_id", ""),
+                        ).strip()
                         if st.button("อัปเดตข้อมูลจาก Google Sheets", key="refresh_sheets_btn", type="primary"):
                             st.session_state["gid"] = new_gid
                             st.session_state["lookup_sheet_name"] = new_lookup
                             st.session_state["worksheet_name"] = new_ws
+                            st.session_state["drive_folder_id"] = new_folder_id
                             st.session_state["cache_bust"] += 1
                             load_sheet_via_csv.clear()
                             load_lookup_via_csv.clear()
+                            list_drive_pdfs.clear()
+                            download_drive_pdf_bytes.clear()
                             if use_service_account:
                                 load_sheet_via_service_account.clear()
                             st.rerun()
@@ -1144,6 +1486,7 @@ def main() -> None:
                 return
 
             render_summary_cards(view_df)
+            render_person_quick_selector(view_df, code_col, key_prefix="office")
 
             col_config = {
                 col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
@@ -1160,6 +1503,7 @@ def main() -> None:
         return
 
     render_summary_cards(view_df)
+    render_person_quick_selector(view_df, code_col, key_prefix=role)
 
     col_config = {
         col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
