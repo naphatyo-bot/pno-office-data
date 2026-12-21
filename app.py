@@ -576,7 +576,8 @@ def inject_styles(compact_table: bool) -> None:
                 box-sizing: border-box !important;
                 overflow: visible !important;
             }}
-            .admin-header-marker {{
+            .admin-header-marker,
+            .logout-btn-marker {{
                 display: none;
             }}
             div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
@@ -834,11 +835,81 @@ def inject_styles(compact_table: bool) -> None:
                 -webkit-background-clip: text;
                 -webkit-text-fill-color: transparent;
             }}
+
+            /* เฉพาะหน้าจอโทรศัพท์มือถือ: ล็อกปุ่มออกจากระบบไว้ขวาบน ขนาดกะทัดรัด */
+            @media (max-width: 768px) {{
+                .block-container {{
+                    padding-top: 2.9rem !important;
+                    padding-left: 0.7rem !important;
+                    padding-right: 0.7rem !important;
+                }}
+                div[data-testid="stVerticalBlock"]:has(.admin-header-marker) > div[data-testid="stHorizontalBlock"],
+                div[data-testid="stHorizontalBlock"]:has(.logout-btn-marker) {{
+                    display: flex !important;
+                    flex-direction: row !important;
+                    flex-wrap: nowrap !important;
+                    align-items: center !important;
+                    justify-content: space-between !important;
+                    gap: 6px !important;
+                }}
+                div[data-testid="stHorizontalBlock"]:has(.logout-btn-marker) > div[data-testid="stColumn"]:last-child {{
+                    flex: 0 0 auto !important;
+                    width: auto !important;
+                    min-width: 0 !important;
+                    margin-left: auto !important;
+                }}
+                div[data-testid="stVerticalBlock"]:has(.logout-btn-marker),
+                div[data-testid="stColumn"]:has(.logout-btn-marker) {{
+                    display: flex !important;
+                    justify-content: flex-end !important;
+                    align-items: center !important;
+                }}
+                div[data-testid="stElementContainer"]:has(.logout-btn-marker) + div[data-testid="stElementContainer"] button,
+                div[data-testid="stVerticalBlock"]:has(.logout-btn-marker) button[kind="secondary"] {{
+                    width: auto !important;
+                    min-width: 0 !important;
+                    min-height: 28px !important;
+                    height: 28px !important;
+                    padding: 2px 9px !important;
+                    font-size: 0.74rem !important;
+                    border-radius: 8px !important;
+                    white-space: nowrap !important;
+                    float: right !important;
+                }}
+                .admin-title {{
+                    font-size: 0.92rem !important;
+                    white-space: normal !important;
+                    line-height: 1.25 !important;
+                }}
+                .office-hero-box {{
+                    min-height: 34px;
+                    padding: 5px 10px;
+                    gap: 5px;
+                    flex: 1 1 auto;
+                    min-width: 0;
+                }}
+                .office-hero-prefix,
+                .office-hero-name {{
+                    font-size: 0.88rem;
+                }}
+                .office-hero-code {{
+                    font-size: 0.78rem;
+                    padding: 1px 7px;
+                }}
+            }}
             {table_css}
         </style>
         """,
         unsafe_allow_html=True,
     )
+
+
+def _render_logout_button(key_name: str) -> None:
+    st.markdown('<span class="logout-btn-marker"></span>', unsafe_allow_html=True)
+    if st.button("ออกจากระบบ", key=key_name, type="secondary", width="stretch"):
+        st.session_state.pop("auth", None)
+        st.session_state["page"] = "table"
+        st.rerun()
 
 
 def render_summary_cards(df: pd.DataFrame) -> None:
@@ -1011,14 +1082,11 @@ def render_dashboard_page(
                 unsafe_allow_html=True,
             )
         with d_back:
-            if st.button("กลับหน้าข้อมูล", type="secondary", width="stretch"):
+            if st.button("กลับหน้าข้อมูล", key="dash_back_btn", type="secondary", width="stretch"):
                 st.session_state["page"] = "table"
                 st.rerun()
         with d_out:
-            if st.button("ออกจากระบบ", type="secondary", width="stretch"):
-                st.session_state.pop("auth", None)
-                st.session_state["page"] = "table"
-                st.rerun()
+            _render_logout_button("dash_logout_btn")
 
     render_summary_cards(scoped_df)
 
@@ -1295,7 +1363,7 @@ def main() -> None:
                     unsafe_allow_html=True,
                 )
             with dash_col:
-                if st.button("แดชบอร์ด", type="secondary", width="stretch"):
+                if st.button("แดชบอร์ด", key="admin_dash_btn", type="secondary", width="stretch"):
                     st.session_state["page"] = "dashboard"
                     st.rerun()
             with lbl_col:
@@ -1330,7 +1398,7 @@ def main() -> None:
                         if use_service_account
                         else ""
                     )
-                    if st.button("อัปเดตข้อมูลจาก Google Sheets", type="primary", width="stretch"):
+                    if st.button("อัปเดตข้อมูลจาก Google Sheets", key="refresh_sheets_btn", type="primary", width="stretch"):
                         st.session_state["gid"] = new_gid
                         st.session_state["lookup_sheet_name"] = new_lookup
                         st.session_state["worksheet_name"] = new_ws
@@ -1341,10 +1409,7 @@ def main() -> None:
                             load_sheet_via_service_account.clear()
                         st.rerun()
             with out_col:
-                if st.button("ออกจากระบบ", type="secondary", width="stretch"):
-                    st.session_state.pop("auth", None)
-                    st.session_state["page"] = "table"
-                    st.rerun()
+                _render_logout_button("admin_logout_btn")
 
         view_df = df if selected_code == "ทั้งหมด" else df[df[code_col] == selected_code]
     elif role == "province":
@@ -1369,7 +1434,7 @@ def main() -> None:
                     unsafe_allow_html=True,
                 )
             with dash_col:
-                if st.button("แดชบอร์ด", type="secondary", width="stretch"):
+                if st.button("แดชบอร์ด", key="prov_dash_btn", type="secondary", width="stretch"):
                     st.session_state["page"] = "dashboard"
                     st.rerun()
             with lbl_col:
@@ -1385,10 +1450,7 @@ def main() -> None:
                     label_visibility="collapsed",
                 )
             with out_col:
-                if st.button("ออกจากระบบ", type="secondary", width="stretch"):
-                    st.session_state.pop("auth", None)
-                    st.session_state["page"] = "table"
-                    st.rerun()
+                _render_logout_button("prov_logout_btn")
 
         view_df = prov_df if selected_code == "ทั้งหมด" else prov_df[prov_df[code_col] == selected_code]
     else:
@@ -1423,10 +1485,7 @@ def main() -> None:
                 unsafe_allow_html=True,
             )
         with head_right:
-            if st.button("ออกจากระบบ", type="secondary", width="stretch"):
-                st.session_state.pop("auth", None)
-                st.session_state["page"] = "table"
-                st.rerun()
+            _render_logout_button("office_logout_btn")
 
         if view_df.empty:
             st.warning(f"ไม่พบข้อมูลของที่ทำการ `{active_code}` ในคอลัมน์ `{code_col}`")
