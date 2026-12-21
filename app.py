@@ -570,12 +570,21 @@ def inject_styles(compact_table: bool) -> None:
         ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
         ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
-        ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-radius: 11px 11px 0 0; border: 1px solid rgba(15, 23, 42, 0.08); margin-bottom: 4px; width: 100%; box-sizing: border-box; }"
+        ".dash-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; width: 100%; }"
+        ".bar-panel { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; }"
+        ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.08); width: 100%; box-sizing: border-box; }"
         ".chart-header-blue { background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%); border-left: 4px solid #60a5fa; }"
         ".chart-header-mint { background: linear-gradient(90deg, #d7f5e8 0%, #ecfaf3 100%); border-left: 4px solid #34d399; }"
         ".chart-header-peach { background: linear-gradient(90deg, #ffe7d4 0%, #fff4eb 100%); border-left: 4px solid #fb923c; }"
         ".chart-header-lavender { background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%); border-left: 4px solid #a78bfa; }"
         ".chart-header-rose { background: linear-gradient(90deg, #fde8e8 0%, #fef6dc 50%, #e4f7ec 100%); border-left: 4px solid #f28b82; }"
+        ".bar-panel-body { padding: 10px 14px; }"
+        ".bar-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) 82px; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 12px; }"
+        ".bar-row:last-child { margin-bottom: 0; }"
+        ".bar-label { color: #1e293b; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+        ".bar-track { background: #f1f5f9; border-radius: 6px; height: 20px; overflow: hidden; width: 100%; }"
+        ".bar-fill { height: 100%; border-radius: 6px; transition: width 0.2s ease; }"
+        ".bar-val { color: #0f172a; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }"
         ".login-box-marker { display: none; }"
         "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
         ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
@@ -595,6 +604,8 @@ def inject_styles(compact_table: bool) -> None:
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
         "  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }"
+        "  .dash-grid-2 { grid-template-columns: minmax(0, 1fr); }"
+        "  .bar-row { grid-template-columns: 92px minmax(0, 1fr) 72px; }"
         "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
         "  .admin-title { font-size: 0.95rem !important; padding-right: 92px !important; white-space: normal !important; }"
         "  .office-hero-box { min-height: 34px; padding: 5px 10px; gap: 5px; }"
@@ -634,6 +645,65 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         )
     cards_html.append("</div>")
     st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+
+def _build_bar_panel_html(
+    summary_df: pd.DataFrame,
+    label_col: str,
+    metric_label: str,
+    title: str,
+    header_cls: str,
+    bar_color: str,
+    top_n: int | None = None,
+) -> str:
+    raw_series = (
+        summary_df[metric_label]
+        if metric_label in summary_df.columns
+        else pd.Series(0.0, index=summary_df.index)
+    )
+    plot_df = pd.DataFrame(
+        {
+            "รายการ": summary_df[label_col].astype(str).str.strip(),
+            "มูลค่า": raw_series.map(_extract_number_from_value).astype(float),
+        }
+    )
+    plot_df = (
+        plot_df.groupby("รายการ", as_index=False)["มูลค่า"]
+        .sum()
+        .sort_values("มูลค่า", ascending=False)
+    )
+    if top_n is not None and top_n > 0:
+        plot_df = plot_df.head(top_n)
+
+    if plot_df.empty:
+        return (
+            f'<div class="bar-panel">'
+            f'<div class="chart-header {header_cls}">{escape(title)}</div>'
+            f'<div class="bar-panel-body">ไม่มีข้อมูลสำหรับแสดงกราฟ</div>'
+            f"</div>"
+        )
+
+    max_val = max(float(plot_df["มูลค่า"].max()), 1.0)
+    rows_html: list[str] = []
+    for _, r in plot_df.iterrows():
+        lbl = str(r["รายการ"])
+        val = float(r["มูลค่า"])
+        pct = max(0.0, min(100.0, (val / max_val) * 100.0))
+        val_str = f"{val:,.0f}" if val.is_integer() else f"{val:,.2f}"
+        rows_html.append(
+            f'<div class="bar-row">'
+            f'<div class="bar-label" title="{escape(lbl)}">{escape(lbl)}</div>'
+            f'<div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%;background:{bar_color};"></div></div>'
+            f'<div class="bar-val">{escape(val_str)}</div>'
+            f"</div>"
+        )
+
+    return (
+        f'<div class="bar-panel">'
+        f'<div class="chart-header {header_cls}">{escape(title)}</div>'
+        f'<div class="bar-panel-body">{"".join(rows_html)}</div>'
+        f"</div>"
+    )
 
 
 def _render_horizontal_bar_chart(
@@ -701,7 +771,7 @@ def _render_horizontal_bar_chart(
                 "รายการ:N",
                 sort=item_order,
                 title=None,
-                axis=alt.Axis(labelAngle=0, labelLimit=180, labelFontSize=12),
+                axis=alt.Axis(labelAngle=0, labelLimit=240, labelFontSize=12),
             ),
             x=alt.X(
                 "มูลค่า:Q",
@@ -722,11 +792,7 @@ def _render_horizontal_bar_chart(
             color="#0f172a",
         ).encode(text=alt.Text("มูลค่า:Q", format=",.0f"))
 
-        chart = (
-            (bars + labels)
-            .properties(width="container", height=height)
-            .configure_view(stroke=None)
-        )
+        chart = (bars + labels).properties(height=height)
         try:
             st.altair_chart(chart, width="stretch")
         except TypeError:
@@ -807,15 +873,11 @@ def render_dashboard_page(
         label_col = "ที่ทำการ"
         rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name}"
         top_n_for_cards: int | None = 7
-        card_height = 260
-        card_bar_size = 22
     else:
         summary_df = build_province_summary(scoped_df, code_col)
         label_col = "จังหวัด"
         rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด"
         top_n_for_cards = None
-        card_height = 295
-        card_bar_size = 20
 
     if summary_df.empty:
         st.info("ไม่พบข้อมูลสำหรับสรุปในแดชบอร์ด")
@@ -828,31 +890,27 @@ def render_dashboard_page(
         "pastel-lavender": ("#a78bfa", "chart-header-lavender"),
     }
 
-    row1_left, row1_right = st.columns(2, gap="medium")
-    row2_left, row2_right = st.columns(2, gap="medium")
-    chart_slots = [row1_left, row1_right, row2_left, row2_right]
-
-    for slot, (label, _, theme, _) in zip(chart_slots, SUMMARY_SPECS):
+    panels_html: list[str] = ['<div class="dash-grid-2">']
+    for label, _, theme, _ in SUMMARY_SPECS:
         bar_color, header_cls = chart_styles.get(theme, ("#60a5fa", "chart-header-blue"))
         card_header = f"{label} 7 อันดับแรก บาท" if is_province_scope else f"{label} บาท"
-        with slot:
-            st.markdown(
-                f'<div class="chart-header {header_cls}">{escape(card_header)}</div>',
-                unsafe_allow_html=True,
-            )
-            _render_horizontal_bar_chart(
+        panels_html.append(
+            _build_bar_panel_html(
                 summary_df,
                 label_col,
                 label,
+                card_header,
+                header_cls,
                 bar_color,
-                height=card_height,
-                bar_size=card_bar_size,
                 top_n=top_n_for_cards,
             )
+        )
+    panels_html.append("</div>")
+    st.markdown("".join(panels_html), unsafe_allow_html=True)
 
     dynamic_height = max(310, min(680, len(summary_df) * 28 + 90)) if is_province_scope else 310
     st.markdown(
-        f'<div class="chart-header chart-header-rose">{escape(rank_title)}</div>',
+        f'<div class="chart-header chart-header-rose" style="border-radius:11px 11px 0 0;">{escape(rank_title)}</div>',
         unsafe_allow_html=True,
     )
     _render_horizontal_bar_chart(
