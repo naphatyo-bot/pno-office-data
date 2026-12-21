@@ -552,7 +552,9 @@ def inject_styles(compact_table: bool) -> None:
         ".block-container { padding-top: 3.35rem !important; padding-bottom: 1.0rem !important; padding-left: 1.25rem !important; padding-right: 1.25rem !important; max-width: 100% !important; }"
         ".office-scope-wrap { max-width: 1180px !important; margin: 0 auto !important; }"
         ".admin-header-marker { display: none; }"
-        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) { position: relative; background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%); border: 2px solid #c48ad4 !important; border-radius: 14px; padding: 8px 14px; margin-top: 2px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
+        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) { position: relative; background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%); border: 2px solid #c48ad4 !important; border-radius: 14px; padding: 8px 16px; margin-top: 2px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
+        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stHorizontalBlock'] { gap: 0.45rem !important; }"
+        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { margin-left: auto !important; display: flex !important; justify-content: flex-end !important; }"
         ".admin-title { font-size: 1.12rem; font-weight: 700; color: #1e3a8a; margin: 0; line-height: 1.2; white-space: nowrap; }"
         ".admin-filter-inline { font-size: 0.76rem; font-weight: 600; color: #9f1239; text-align: right; white-space: nowrap; }"
         ".office-hero-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 13px; background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%); border: 2px solid #c48ad4 !important; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
@@ -766,9 +768,7 @@ def render_dashboard_page(
 
     with st.container():
         st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-        d_left, d_back, d_gap, d_out = st.columns(
-            [2.4, 1.0, 2.2, 1.1], vertical_alignment="center"
-        )
+        d_left, d_back, d_out = st.columns([2.6, 1.0, 1.15], vertical_alignment="center")
         with d_left:
             st.markdown(
                 f'<div class="admin-title">{escape(header_title)}</div>',
@@ -1010,8 +1010,8 @@ def main() -> None:
 
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, dash_col, lbl_col, filter_col, cfg_col, gap_col, out_col = st.columns(
-                [1.8, 0.85, 0.65, 1.35, 0.72, 0.55, 1.05], vertical_alignment="center"
+            left_col, dash_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
+                [1.55, 0.72, 0.55, 1.35, 0.68, 1.05], vertical_alignment="center"
             )
             with left_col:
                 st.markdown('<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>', unsafe_allow_html=True)
@@ -1069,8 +1069,8 @@ def main() -> None:
 
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, dash_col, lbl_col, filter_col, gap_col, out_col = st.columns(
-                [2.05, 0.9, 0.65, 1.35, 0.75, 1.05], vertical_alignment="center"
+            left_col, dash_col, lbl_col, filter_col, out_col = st.columns(
+                [1.85, 0.78, 0.58, 1.35, 1.05], vertical_alignment="center"
             )
             with left_col:
                 st.markdown(f'<div class="admin-title">ข้อมูล ปณอ. จังหวัด{escape(province_name)}</div>', unsafe_allow_html=True)
