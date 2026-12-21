@@ -553,7 +553,6 @@ def inject_styles(compact_table: bool) -> None:
         ".office-scope-wrap { max-width: 1180px !important; margin: 0 auto !important; }"
         ".admin-header-marker { display: none; }"
         "div[data-testid='stVerticalBlock']:has(.admin-header-marker) { position: relative; background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%); border: 2px solid #c48ad4 !important; border-radius: 14px; padding: 8px 14px; margin-top: 2px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
-        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stHorizontalBlock'] { gap: 0.4rem !important; }"
         ".admin-title { font-size: 1.12rem; font-weight: 700; color: #1e3a8a; margin: 0; line-height: 1.2; white-space: nowrap; }"
         ".admin-filter-inline { font-size: 0.76rem; font-weight: 600; color: #9f1239; text-align: right; white-space: nowrap; }"
         ".office-hero-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 13px; background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%); border: 2px solid #c48ad4 !important; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
@@ -583,7 +582,13 @@ def inject_styles(compact_table: bool) -> None:
         "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
         ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
         "@media (min-width: 769px) {"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { margin-left: auto !important; display: flex !important; justify-content: flex-end !important; }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stHorizontalBlock'] { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.45rem !important; }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:first-child { flex: 0 0 auto !important; width: auto !important; display: flex !important; align-items: center !important; gap: 10px !important; }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:nth-child(2) { flex: 0 0 auto !important; width: auto !important; }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; display: flex !important; justify-content: flex-end !important; }"
+        "  .admin-filter-box { flex: 1 1 auto !important; display: flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; min-width: 0 !important; }"
+        "  .admin-filter-box [data-testid='stSelectbox'] { width: 220px !important; max-width: 220px !important; }"
+        "  .admin-right-actions { flex: 0 0 auto !important; display: flex !important; align-items: center !important; justify-content: flex-end !important; gap: 8px !important; margin-left: auto !important; }"
         "}"
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
@@ -1012,8 +1017,8 @@ def main() -> None:
 
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, dash_col, mid_pad, lbl_col, filter_col, cfg_col, out_col = st.columns(
-                [1.45, 0.72, 0.45, 0.55, 1.05, 0.68, 0.95], vertical_alignment="center"
+            left_col, dash_col, mid_col, cfg_col, out_col = st.columns(
+                [1, 1, 2.2, 0.8, 1], vertical_alignment="center"
             )
             with left_col:
                 st.markdown('<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>', unsafe_allow_html=True)
@@ -1021,15 +1026,19 @@ def main() -> None:
                 if st.button("แดชบอร์ด", key="admin_dash_btn", type="secondary"):
                     st.session_state["page"] = "dashboard"
                     st.rerun()
-            with lbl_col:
-                st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
-            with filter_col:
-                selected_code = st.selectbox(
-                    f"กรองตาม {code_col}",
-                    codes,
-                    format_func=format_code_option,
-                    label_visibility="collapsed",
-                )
+            with mid_col:
+                st.markdown('<div class="admin-filter-box">', unsafe_allow_html=True)
+                lbl_c, sel_c = st.columns([0.55, 1.35], vertical_alignment="center")
+                with lbl_c:
+                    st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
+                with sel_c:
+                    selected_code = st.selectbox(
+                        f"กรองตาม {code_col}",
+                        codes,
+                        format_func=format_code_option,
+                        label_visibility="collapsed",
+                    )
+                st.markdown("</div>", unsafe_allow_html=True)
             with cfg_col:
                 with st.popover("ตั้งค่า"):
                     st.markdown(f"**ผู้ใช้งาน:** `{user}`")
