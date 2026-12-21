@@ -558,8 +558,7 @@ def inject_styles(compact_table: bool) -> None:
         ".office-hero-sep { font-size: 1rem; font-weight: 500; color: #64748b; }"
         ".office-hero-name { font-size: 1.12rem; font-weight: 700; color: #1e3a8a; }"
         ".office-hero-code { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 0.92rem; font-weight: 700; color: #9f1239; background: rgba(255, 255, 255, 0.95); border: 1.5px solid #e58eb0; }"
-        /* คอมพิวเตอร์: ปุ่มแดชบอร์ดและออกจากระบบใหญ่และกดถนัดขึ้น */
-        "div[data-testid='stButton'] > button[kind='secondary'] { border-radius: 11px !important; border: 1.8px solid #c48ee8 !important; background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important; color: #5b21b6 !important; font-weight: 600 !important; min-height: 40px !important; padding: 0.38rem 0.95rem !important; font-size: 0.92rem !important; white-space: nowrap !important; }"
+        "div[data-testid='stButton'] > button[kind='secondary'] { border-radius: 11px !important; border: 1.8px solid #c48ee8 !important; background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important; color: #5b21b6 !important; font-weight: 600 !important; min-height: 42px !important; padding: 0.42rem 1.05rem !important; font-size: 0.95rem !important; white-space: nowrap !important; }"
         ".pastel-card { border-radius: 11px; padding: 10px 14px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 8px; }"
         ".pastel-blue { background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%); border-color: #b7d7fa; border-left: 4px solid #60a5fa; }"
         ".pastel-mint { background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%); border-color: #aee3cb; border-left: 4px solid #34d399; }"
@@ -579,7 +578,6 @@ def inject_styles(compact_table: bool) -> None:
         ".login-box-marker { display: none; }"
         "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
         ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
-        /* มือถือ: ปุ่มออกจากระบบไปขวาบนสุด และขยับปุ่มแดชบอร์ดลงมานิดนึง */
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.6rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
         "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
@@ -587,16 +585,9 @@ def inject_styles(compact_table: bool) -> None:
         "  .office-hero-box { min-height: 34px; padding: 5px 10px; gap: 5px; }"
         "  .office-hero-prefix, .office-hero-name { font-size: 0.86rem; }"
         "  .office-hero-code { font-size: 0.76rem; padding: 1px 7px; }"
-        "  div[data-testid='stButton']:has(button[key='admin_dash_btn']),"
-        "  div[data-testid='stButton']:has(button[key='prov_dash_btn']),"
-        "  div[data-testid='stButton']:has(button[key='dash_back_btn']) { margin-top: 6px !important; }"
-        "  button[key='admin_dash_btn'], button[key='prov_dash_btn'], button[key='dash_back_btn'] { margin-top: 6px !important; min-height: 30px !important; height: 30px !important; padding: 2px 10px !important; font-size: 0.76rem !important; border-radius: 8px !important; }"
-        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) > div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn']:last-child {"
-        "    position: absolute !important; top: 8px !important; right: 10px !important; width: auto !important; min-width: 0 !important; z-index: 5;"
-        "  }"
-        "  button[key='admin_logout_btn'], button[key='prov_logout_btn'], button[key='office_logout_btn'], button[key='dash_logout_btn'] {"
-        "    min-height: 28px !important; height: 28px !important; padding: 2px 9px !important; font-size: 0.74rem !important; border-radius: 8px !important; width: auto !important;"
-        "  }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) > div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn']:nth-child(2) { margin-top: 8px !important; }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) > div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn']:last-child { position: absolute !important; top: 8px !important; right: 10px !important; width: auto !important; min-width: 0 !important; z-index: 5; }"
+        "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) > div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn']:last-child button[kind='secondary'] { min-height: 28px !important; height: 28px !important; padding: 2px 9px !important; font-size: 0.74rem !important; border-radius: 8px !important; width: auto !important; }"
         "}"
         + table_css
         + "</style>"
@@ -770,7 +761,7 @@ def render_dashboard_page(
 
     with st.container():
         st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-        d_left, d_back, d_out = st.columns([4.5, 1.15, 1.05], vertical_alignment="center")
+        d_left, d_back, d_out = st.columns([4.4, 1.25, 1.15], vertical_alignment="center")
         with d_left:
             st.markdown(
                 f'<div class="admin-title">{escape(header_title)}</div>',
@@ -1013,7 +1004,7 @@ def main() -> None:
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
             left_col, dash_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
-                [1.4, 0.85, 0.45, 1.25, 0.72, 1.05], vertical_alignment="center"
+                [1.35, 0.95, 0.45, 1.2, 0.72, 1.15], vertical_alignment="center"
             )
             with left_col:
                 st.markdown('<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>', unsafe_allow_html=True)
@@ -1072,7 +1063,7 @@ def main() -> None:
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
             left_col, dash_col, lbl_col, filter_col, out_col = st.columns(
-                [1.8, 0.9, 0.5, 1.25, 1.05], vertical_alignment="center"
+                [1.75, 1.0, 0.5, 1.2, 1.15], vertical_alignment="center"
             )
             with left_col:
                 st.markdown(f'<div class="admin-title">ข้อมูล ปณอ. จังหวัด{escape(province_name)}</div>', unsafe_allow_html=True)
@@ -1109,7 +1100,7 @@ def main() -> None:
         )
         code_html = f'<span class="office-hero-code">{escape(active_code)}</span>'
 
-        head_left, head_right = st.columns([5.6, 1.15], vertical_alignment="center")
+        head_left, head_right = st.columns([5.5, 1.2], vertical_alignment="center")
         with head_left:
             st.markdown(
                 f'<div class="office-hero-box"><span class="office-hero-prefix">ข้อมูล ปณอ.</span>{name_html}{code_html}</div>',
