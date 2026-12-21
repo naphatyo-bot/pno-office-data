@@ -14,8 +14,6 @@ except Exception:  # pragma: no cover
 SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
 OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
-DEFAULT_DRIVE_FOLDER_NAME = "เอกสาร ปณอ."
-DEFAULT_DRIVE_FOLDER_ID = "1fVLgGay_ummv8dasO6Fuqg5oJulVZpt2"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
@@ -204,41 +202,6 @@ def load_lookup_dataframe(
         return pd.DataFrame(), str(exc)
 
 
-def _extract_drive_file_id(raw_url_or_id: str) -> str:
-    val = str(raw_url_or_id).strip()
-    if not val:
-        return ""
-    m = re.search(r"/file/d/([a-zA-Z0-9_-]+)", val)
-    if m:
-        return m.group(1)
-    m_id = re.search(r"[?&]id=([a-zA-Z0-9_-]+)", val)
-    if m_id:
-        return m_id.group(1)
-    if re.fullmatch(r"[a-zA-Z0-9_-]{15,}", val):
-        return val
-    return ""
-
-
-def _resolve_pdf_url_by_code(code_val: str) -> str:
-    code_clean = str(code_val).strip()
-    if not code_clean:
-        return ""
-
-    manual_map = st.session_state.get("pdf_code_links", {})
-    if isinstance(manual_map, dict) and code_clean in manual_map:
-        raw = str(manual_map[code_clean]).strip()
-        fid = _extract_drive_file_id(raw)
-        return f"https://drive.google.com/file/d/{fid}/preview" if fid else raw
-
-    secrets_map = st.secrets.get("pdf_links", {})
-    if code_clean in secrets_map:
-        raw = str(secrets_map[code_clean]).strip()
-        fid = _extract_drive_file_id(raw)
-        return f"https://drive.google.com/file/d/{fid}/preview" if fid else raw
-
-    return ""
-
-
 def find_code_column(df: pd.DataFrame) -> str | None:
     priority_candidates = [
         "รหัส ปณ.",
@@ -257,23 +220,6 @@ def find_code_column(df: pd.DataFrame) -> str | None:
             return found
     if len(df.columns) >= 2:
         return df.columns[1]
-    return None
-
-
-def find_column_c_code(df: pd.DataFrame) -> str:
-    for col in df.columns:
-        if str(col).strip() == "รหัส":
-            return col
-    if len(df.columns) >= 3:
-        return df.columns[2]
-    return find_code_column(df) or df.columns[0]
-
-
-def find_person_column(df: pd.DataFrame) -> str | None:
-    for cand in ["ชื่อผู้รับตั้ง", "ผู้รับตั้ง", "ชื่อ-นามสกุล", "ชื่อ"]:
-        for col in df.columns:
-            if str(col).strip() == cand:
-                return col
     return None
 
 
@@ -624,12 +570,6 @@ def inject_styles(compact_table: bool) -> None:
         ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
         ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
-        ".detail-bar { background: #fbf7ff; border: 1.5px solid #d8b4fe; border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }"
-        ".detail-meta-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; width: 100%; min-width: 0; box-sizing: border-box; }"
-        ".detail-kv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }"
-        ".detail-kv-table th, .detail-kv-table td { border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; }"
-        ".detail-kv-table th { background: #f8fafc; color: #334155; width: 38%; font-weight: 600; }"
-        ".detail-kv-table td { color: #0f172a; word-break: break-word; }"
         ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; }"
         ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }"
         ".chart-header-blue { background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%); border-left: 4px solid #60a5fa; }"
@@ -677,7 +617,6 @@ def _render_logout_button(key_name: str) -> None:
     st.markdown('<span class="logout-slot-marker"></span>', unsafe_allow_html=True)
     if st.button("ออกจากระบบ", key=key_name, type="secondary"):
         st.session_state.pop("auth", None)
-        st.session_state.pop("selected_detail_idx", None)
         st.session_state["page"] = "table"
         st.rerun()
 
@@ -697,185 +636,6 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         )
     cards_html.append("</div>")
     st.markdown("".join(cards_html), unsafe_allow_html=True)
-
-
-def render_person_quick_selector(
-    view_df: pd.DataFrame,
-    code_col: str,
-    key_prefix: str,
-) -> None:
-    if view_df.empty:
-        return
-
-    col_c = find_column_c_code(view_df)
-    person_col = find_person_column(view_df)
-    office_col = find_office_name_column(view_df)
-
-    options: list[tuple[int, str]] = []
-    for idx, row in view_df.iterrows():
-        code_val = str(row.get(col_c, "")).strip()
-        person_val = str(row.get(person_col, "")).strip() if person_col else ""
-        office_val = str(row.get(office_col, "")).strip() if office_col else ""
-        label_parts = [p for p in (code_val, person_val or office_val) if p]
-        label = " - ".join(label_parts) if label_parts else f"แถวที่ {idx}"
-        options.append((int(idx), label))
-
-    idx_list = [i for i, _ in options]
-    label_map = {i: lbl for i, lbl in options}
-
-    current_idx = st.session_state.get("selected_detail_idx")
-    if current_idx not in label_map:
-        current_idx = idx_list[0]
-
-    with st.container():
-        st.markdown('<div class="detail-bar">', unsafe_allow_html=True)
-        c_lbl, c_sel, c_btn = st.columns([1.4, 4.2, 1.6], vertical_alignment="center")
-        with c_lbl:
-            st.markdown(
-                '<div class="admin-filter-inline" style="text-align:left;">เปิดรายละเอียด & PDF</div>',
-                unsafe_allow_html=True,
-            )
-        with c_sel:
-            chosen_idx = st.selectbox(
-                "เลือกรายชื่อผู้รับตั้ง",
-                idx_list,
-                index=idx_list.index(current_idx),
-                format_func=lambda x: label_map.get(x, str(x)),
-                key=f"{key_prefix}_person_select",
-                label_visibility="collapsed",
-            )
-        with c_btn:
-            if st.button("ดูข้อมูล & PDF", key=f"{key_prefix}_open_detail", type="primary"):
-                st.session_state["selected_detail_idx"] = int(chosen_idx)
-                st.session_state["page"] = "detail"
-                st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
-
-
-def render_person_detail_page(
-    df: pd.DataFrame,
-    code_col: str,
-    user: str,
-    role: str,
-    province_name: str = "",
-) -> None:
-    selected_idx = st.session_state.get("selected_detail_idx")
-    if selected_idx is None or selected_idx not in df.index:
-        st.warning("ไม่พบรายการที่เลือก กรุณากลับไปหน้าข้อมูล")
-        if st.button("กลับหน้าข้อมูล", key="detail_missing_back", type="secondary"):
-            st.session_state["page"] = "table"
-            st.rerun()
-        return
-
-    row = df.loc[selected_idx]
-    col_c = find_column_c_code(df)
-    person_col = find_person_column(df)
-    office_col = find_office_name_column(df)
-
-    record_code = str(row.get(col_c, "")).strip()
-    office_code = str(row.get(code_col, "")).strip()
-    person_name = str(row.get(person_col, "")).strip() if person_col else ""
-    office_name = str(row.get(office_col, "")).strip() if office_col else ""
-    expected_pdf_name = f"{record_code}.pdf" if record_code else "document.pdf"
-
-    title_text = person_name or office_name or record_code or "รายละเอียด ปณอ."
-
-    with st.container():
-        st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-        d_left, d_back, d_out = st.columns([2.8, 1.0, 1.15], vertical_alignment="center")
-        with d_left:
-            st.markdown(
-                f'<div class="admin-title">รายละเอียด: {escape(title_text)}</div>',
-                unsafe_allow_html=True,
-            )
-        with d_back:
-            if st.button("กลับหน้าข้อมูล", key="detail_back_btn", type="secondary"):
-                st.session_state["page"] = "table"
-                st.rerun()
-        with d_out:
-            _render_logout_button("detail_logout_btn")
-
-    meta_items = [
-        ("รหัส (คอลัมน์ C)", record_code or "-", "pastel-blue"),
-        ("ปณอ.", office_name or "-", "pastel-mint"),
-        ("ชื่อผู้รับตั้ง", person_name or "-", "pastel-peach"),
-        (
-            "รหัส ปณ. / สิทธิ์",
-            office_code or (f"จังหวัด{province_name}" if province_name else role),
-            "pastel-lavender",
-        ),
-    ]
-    meta_html = ['<div class="summary-grid">']
-    for k, v, theme in meta_items:
-        meta_html.append(
-            f'<div class="pastel-card {theme}">'
-            f'<div class="pastel-label">{escape(k)}</div>'
-            f'<div class="pastel-value" style="font-size:1.0rem;">{escape(v)}</div>'
-            f"</div>"
-        )
-    meta_html.append("</div>")
-    st.markdown("".join(meta_html), unsafe_allow_html=True)
-
-    kv_rows_html = "".join(
-        f"<tr><th>{escape(str(c))}</th><td>{escape(str(row[c]))}</td></tr>"
-        for c in df.columns
-    )
-    left_card_html = (
-        '<div class="detail-meta-card">'
-        '<div style="font-weight:700;margin-bottom:8px;">ข้อมูลจากชีตหลัก</div>'
-        '<div style="max-height:580px;overflow:auto;">'
-        f'<table class="detail-kv-table"><tbody>{kv_rows_html}</tbody></table>'
-        "</div></div>"
-    )
-
-    pdf_url = _resolve_pdf_url_by_code(record_code)
-    folder_url = f"https://drive.google.com/drive/folders/{DEFAULT_DRIVE_FOLDER_ID}"
-
-    col_left, col_right = st.columns([1.0, 1.55], gap="medium")
-
-    with col_left:
-        st.markdown(left_card_html, unsafe_allow_html=True)
-
-    with col_right:
-        st.markdown(
-            f'<div style="font-weight:700;margin-bottom:6px;">เอกสาร PDF (โฟลเดอร์ {escape(DEFAULT_DRIVE_FOLDER_NAME)} · ชื่อไฟล์ {escape(expected_pdf_name)})</div>',
-            unsafe_allow_html=True,
-        )
-
-        if not pdf_url:
-            st.warning(
-                f"ยังไม่ได้ผูกไฟล์ `{expected_pdf_name}` กับรหัส `{record_code}` ในแอป "
-                "(โหมดไม่ใช้ Drive API จะค้นหารายชื่อไฟล์ในโฟลเดอร์เองไม่ได้)"
-            )
-            st.link_button(f"เปิดโฟลเดอร์ {DEFAULT_DRIVE_FOLDER_NAME}", folder_url)
-            if role == "admin":
-                raw_input = st.text_input(
-                    f"วางลิงก์หรือ File ID ของ {expected_pdf_name}",
-                    key=f"pdf_bind_{record_code}",
-                ).strip()
-                if st.button("บันทึกลิงก์รหัสนี้", key=f"save_pdf_{record_code}", type="primary"):
-                    fid = _extract_drive_file_id(raw_input)
-                    links = dict(st.session_state.get("pdf_code_links", {}))
-                    links[record_code] = (
-                        f"https://drive.google.com/file/d/{fid}/preview" if fid else raw_input
-                    )
-                    st.session_state["pdf_code_links"] = links
-                    st.rerun()
-        else:
-            top_a, top_b = st.columns([3.0, 1.5], vertical_alignment="center")
-            with top_a:
-                st.caption(f"ไฟล์: {expected_pdf_name}")
-            with top_b:
-                st.link_button("เปิด PDF ในแท็บใหม่", pdf_url, width="stretch")
-
-            iframe_html = (
-                f'<iframe src="{escape(pdf_url)}" '
-                'width="100%" height="560" allow="autoplay" '
-                'style="border:1px solid #cbd5e1;border-radius:8px;"></iframe>'
-            )
-            st.markdown(iframe_html, unsafe_allow_html=True)
-
-    st.caption(f"ผู้ใช้งาน: {user} | สิทธิ์: {role}")
 
 
 def _render_horizontal_bar_chart(
@@ -1194,7 +954,6 @@ def main() -> None:
     st.session_state.setdefault("gid", DEFAULT_GID)
     st.session_state.setdefault("lookup_sheet_name", OFFICE_LOOKUP_SHEET)
     st.session_state.setdefault("worksheet_name", "")
-    st.session_state.setdefault("pdf_code_links", {})
     st.session_state.setdefault("page", "table")
 
     use_service_account = "gcp_service_account" in st.secrets
@@ -1247,16 +1006,6 @@ def main() -> None:
             user,
             role=role,
             province_prefix=province_prefix,
-            province_name=province_name,
-        )
-        return
-
-    if st.session_state["page"] == "detail":
-        render_person_detail_page(
-            df,
-            code_col,
-            user=user,
-            role=role,
             province_name=province_name,
         )
         return
@@ -1399,7 +1148,6 @@ def main() -> None:
                 return
 
             render_summary_cards(view_df)
-            render_person_quick_selector(view_df, code_col, key_prefix="office")
 
             col_config = {
                 col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
@@ -1416,7 +1164,6 @@ def main() -> None:
         return
 
     render_summary_cards(view_df)
-    render_person_quick_selector(view_df, code_col, key_prefix=role)
 
     col_config = {
         col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
