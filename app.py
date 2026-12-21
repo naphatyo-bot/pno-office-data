@@ -586,9 +586,10 @@ def inject_styles(compact_table: bool) -> None:
         "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:first-child { flex: 0 0 auto !important; width: auto !important; display: flex !important; align-items: center !important; gap: 10px !important; }"
         "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:nth-child(2) { flex: 0 0 auto !important; width: auto !important; }"
         "  div[data-testid='stVerticalBlock']:has(.admin-header-marker) [data-testid='stColumn']:has(.logout-slot-marker) { flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; display: flex !important; justify-content: flex-end !important; }"
-        "  .admin-filter-box { flex: 1 1 auto !important; display: flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; min-width: 0 !important; }"
-        "  .admin-filter-box [data-testid='stSelectbox'] { width: 220px !important; max-width: 220px !important; }"
-        "  .admin-right-actions { flex: 0 0 auto !important; display: flex !important; align-items: center !important; justify-content: flex-end !important; gap: 8px !important; margin-left: auto !important; }"
+        "  .admin-filter-box { flex: 0 0 auto !important; display: flex !important; align-items: center !important; gap: 8px !important; margin-left: 16px !important; }"
+        "  .admin-filter-box [data-testid='stHorizontalBlock'] { gap: 0.35rem !important; }"
+        "  .admin-filter-box [data-testid='stSelectbox'] { width: 210px !important; max-width: 210px !important; }"
+        "  .admin-filter-box [data-testid='stPopover'] { width: auto !important; }"
         "}"
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
@@ -1017,8 +1018,8 @@ def main() -> None:
 
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, dash_col, mid_col, cfg_col, out_col = st.columns(
-                [1, 1, 2.2, 0.8, 1], vertical_alignment="center"
+            left_col, dash_col, mid_col, out_col = st.columns(
+                [1.1, 0.8, 3.2, 1.0], vertical_alignment="center"
             )
             with left_col:
                 st.markdown('<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>', unsafe_allow_html=True)
@@ -1028,7 +1029,7 @@ def main() -> None:
                     st.rerun()
             with mid_col:
                 st.markdown('<div class="admin-filter-box">', unsafe_allow_html=True)
-                lbl_c, sel_c = st.columns([0.55, 1.35], vertical_alignment="center")
+                lbl_c, sel_c, cfg_c = st.columns([0.55, 1.45, 0.65], vertical_alignment="center")
                 with lbl_c:
                     st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
                 with sel_c:
@@ -1038,31 +1039,31 @@ def main() -> None:
                         format_func=format_code_option,
                         label_visibility="collapsed",
                     )
+                with cfg_c:
+                    with st.popover("ตั้งค่า"):
+                        st.markdown(f"**ผู้ใช้งาน:** `{user}`")
+                        st.session_state["compact_table"] = st.toggle(
+                            "บีบตารางแนวนอนสุด",
+                            value=st.session_state["compact_table"],
+                        )
+                        new_gid = st.text_input("GID ของชีตหลัก", value=gid).strip() or DEFAULT_GID
+                        new_lookup = st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=lookup_sheet_name).strip() or OFFICE_LOOKUP_SHEET
+                        new_ws = (
+                            st.text_input("ชื่อแท็บหลัก Service Account", value=worksheet_name).strip()
+                            if use_service_account
+                            else ""
+                        )
+                        if st.button("อัปเดตข้อมูลจาก Google Sheets", key="refresh_sheets_btn", type="primary"):
+                            st.session_state["gid"] = new_gid
+                            st.session_state["lookup_sheet_name"] = new_lookup
+                            st.session_state["worksheet_name"] = new_ws
+                            st.session_state["cache_bust"] += 1
+                            load_sheet_via_csv.clear()
+                            load_lookup_via_csv.clear()
+                            if use_service_account:
+                                load_sheet_via_service_account.clear()
+                            st.rerun()
                 st.markdown("</div>", unsafe_allow_html=True)
-            with cfg_col:
-                with st.popover("ตั้งค่า"):
-                    st.markdown(f"**ผู้ใช้งาน:** `{user}`")
-                    st.session_state["compact_table"] = st.toggle(
-                        "บีบตารางแนวนอนสุด",
-                        value=st.session_state["compact_table"],
-                    )
-                    new_gid = st.text_input("GID ของชีตหลัก", value=gid).strip() or DEFAULT_GID
-                    new_lookup = st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=lookup_sheet_name).strip() or OFFICE_LOOKUP_SHEET
-                    new_ws = (
-                        st.text_input("ชื่อแท็บหลัก Service Account", value=worksheet_name).strip()
-                        if use_service_account
-                        else ""
-                    )
-                    if st.button("อัปเดตข้อมูลจาก Google Sheets", key="refresh_sheets_btn", type="primary"):
-                        st.session_state["gid"] = new_gid
-                        st.session_state["lookup_sheet_name"] = new_lookup
-                        st.session_state["worksheet_name"] = new_ws
-                        st.session_state["cache_bust"] += 1
-                        load_sheet_via_csv.clear()
-                        load_lookup_via_csv.clear()
-                        if use_service_account:
-                            load_sheet_via_service_account.clear()
-                        st.rerun()
             with out_col:
                 _render_logout_button("admin_logout_btn")
 
