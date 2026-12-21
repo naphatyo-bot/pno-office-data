@@ -17,7 +17,6 @@ OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
 ADMIN_PASSWORD = "1234"
 OFFICE_PASSWORD = "1234"
 
-# กำหนด 8 จังหวัดตามเลข 2 ตัวหน้าของรหัส ปณ. (คอลัมน์ B เช่น 40xxx -> ขอนแก่น)
 PROVINCE_PREFIX_MAP: dict[str, str] = {
     "38": "บึงกาฬ",
     "39": "หนองบัวลำภู",
@@ -45,17 +44,16 @@ PROVINCE_PASTEL_COLORS: dict[str, str] = {
     "อื่นๆ": "#f8fafc",
 }
 
-# ไล่สีพาสเทลจากมากที่สุด (แดงพาสเทล) -> ลดหลั่นลงมา -> น้อยที่สุด (เขียวพาสเทล)
 RANK_GRADIENT_COLORS: list[str] = [
-    "#f28b82",  # แดงพาสเทล
-    "#f6a68d",  # แดงส้มพาสเทล
-    "#f8be8a",  # ส้มพาสเทล
-    "#fad390",  # ส้มเหลืองพาสเทล
-    "#f7e59c",  # เหลืองพาสเทล
-    "#d8e89e",  # เขียวอมเหลืองพาสเทล
-    "#b6e3b5",  # เขียวพาสเทล
-    "#8fd3b6",  # เขียวมิ้นต์พาสเทล
-    "#a8d5c2",  # เขียวอ่อนพาสเทล (เผื่อกรณีมีอื่นๆ)
+    "#f28b82",
+    "#f6a68d",
+    "#f8be8a",
+    "#fad390",
+    "#f7e59c",
+    "#d8e89e",
+    "#b6e3b5",
+    "#8fd3b6",
+    "#a8d5c2",
 ]
 
 SUMMARY_SPECS: list[tuple[str, list[str], str, str]] = [
@@ -205,7 +203,6 @@ def load_lookup_dataframe(
 
 
 def find_code_column(df: pd.DataFrame) -> str | None:
-    # อ้างอิงคอลัมน์ B ("รหัส ปณ.") เป็นหลักสำหรับการจัดกลุ่มจังหวัด
     priority_candidates = [
         "รหัส ปณ.",
         "รหัสไปรษณีย์",
@@ -489,7 +486,6 @@ def build_office_summary_in_province(
     work_df = df.copy()
     work_df["_code"] = work_df[code_col].astype(str).str.strip()
 
-    # อ้างอิงรหัส ปณ. (ไม่นับรหัสย่อยยาวเกิน 5 หลักแยกซ้ำในกราฟอันดับ)
     base_codes = sorted(
         [
             c
@@ -531,382 +527,73 @@ def build_office_summary_in_province(
     return pd.DataFrame(list(grouped_by_name.values()))
 
 
+def _emit_html(html: str) -> None:
+    if hasattr(st, "html"):
+        st.html(html)
+    else:
+        st.markdown(html, unsafe_allow_html=True)
+
+
 def inject_styles(compact_table: bool) -> None:
     table_css = (
-        """
-        [data-testid="stDataFrame"] th,
-        [data-testid="stDataFrame"] td {
-            font-size: 11.5px !important;
-            padding: 2px 6px !important;
-            white-space: nowrap !important;
-        }
-        """
+        "[data-testid='stDataFrame'] th, [data-testid='stDataFrame'] td { font-size: 11.5px !important; padding: 2px 6px !important; white-space: nowrap !important; }"
         if compact_table
-        else """
-        [data-testid="stDataFrame"] th,
-        [data-testid="stDataFrame"] td {
-            font-size: 13px !important;
-            padding: 5px 10px !important;
-        }
-        """
+        else "[data-testid='stDataFrame'] th, [data-testid='stDataFrame'] td { font-size: 13px !important; padding: 5px 10px !important; }"
     )
 
-    st.markdown(
-        f"""
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
-        <style>
-            html, body, [class*="css"], .stMarkdown, .stTextInput, .stSelectbox, button {{
-                font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important;
-            }}
-            /* ซ่อนแถบเมนูด้านซ้ายและปุ่มพับ sidebar */
-            [data-testid="stSidebar"],
-            [data-testid="collapsedControl"],
-            button[kind="headerNoPadding"] {{
-                display: none !important;
-                width: 0 !important;
-            }}
-            .block-container {{
-                padding-top: 3.55rem !important;
-                padding-bottom: 1.0rem !important;
-                padding-left: 1.25rem !important;
-                padding-right: 1.25rem !important;
-                max-width: 100% !important;
-                box-sizing: border-box !important;
-                overflow: visible !important;
-            }}
-            .admin-header-marker,
-            .logout-btn-marker {{
-                display: none;
-            }}
-            div[data-testid="stVerticalBlock"]:has(.admin-header-marker) {{
-                background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%);
-                border: 2px solid #c48ad4 !important;
-                border-radius: 14px;
-                padding: 8px 14px;
-                margin-top: 2px;
-                margin-bottom: 10px;
-                margin-right: 2px;
-                box-sizing: border-box !important;
-                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14);
-            }}
-            div[data-testid="stVerticalBlock"]:has(.admin-header-marker) .stSelectbox > div > div {{
-                min-height: 34px !important;
-                font-size: 0.85rem !important;
-                border-radius: 10px !important;
-                border-color: #cbd5e1 !important;
-            }}
-            div[data-testid="stVerticalBlock"]:has(.admin-header-marker) [data-testid="stPopover"] > button {{
-                min-height: 34px !important;
-                padding: 0.25rem 0.65rem !important;
-                font-size: 0.84rem !important;
-                border-radius: 10px !important;
-                border: 1.5px solid #93c5fd !important;
-                background: #f0f7ff !important;
-                color: #1e3a8a !important;
-                font-weight: 600 !important;
-                white-space: nowrap !important;
-            }}
-            .admin-title {{
-                font-size: 1.12rem;
-                font-weight: 700;
-                color: #1e3a8a;
-                letter-spacing: -0.01em;
-                margin: 0;
-                line-height: 1.2;
-                white-space: nowrap;
-            }}
-            .admin-filter-inline {{
-                font-size: 0.76rem;
-                font-weight: 600;
-                color: #9f1239;
-                text-align: right;
-                white-space: nowrap;
-                padding-right: 2px;
-            }}
-            .office-hero-box {{
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 8px;
-                min-height: 40px;
-                padding: 6px 14px;
-                border-radius: 13px;
-                background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%);
-                border: 2px solid #c48ad4 !important;
-                box-sizing: border-box !important;
-                box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14);
-            }}
-            .office-hero-prefix {{
-                font-size: 1.05rem;
-                font-weight: 600;
-                color: #0f172a;
-            }}
-            .office-hero-sep {{
-                font-size: 1rem;
-                font-weight: 500;
-                color: #64748b;
-            }}
-            .office-hero-name {{
-                font-size: 1.12rem;
-                font-weight: 700;
-                color: #1e3a8a;
-                letter-spacing: -0.01em;
-            }}
-            .office-hero-code {{
-                display: inline-flex;
-                align-items: center;
-                padding: 2px 10px;
-                border-radius: 999px;
-                font-size: 0.92rem;
-                font-weight: 700;
-                color: #9f1239;
-                background: rgba(255, 255, 255, 0.95);
-                border: 1.5px solid #e58eb0;
-            }}
-            div[data-testid="stButton"] > button[kind="secondary"] {{
-                border-radius: 11px !important;
-                border: 1.8px solid #c48ee8 !important;
-                background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important;
-                color: #5b21b6 !important;
-                font-weight: 600 !important;
-                min-height: 34px !important;
-                padding: 0.25rem 0.7rem !important;
-                font-size: 0.84rem !important;
-                white-space: nowrap !important;
-                box-shadow: 0 2px 6px rgba(139, 92, 246, 0.1) !important;
-            }}
-            div[data-testid="stButton"] > button[kind="secondary"]:hover {{
-                border-color: #a855f7 !important;
-                color: #4c1d95 !important;
-            }}
-            .pastel-card {{
-                border-radius: 11px;
-                padding: 10px 14px;
-                border: 1.5px solid rgba(15, 23, 42, 0.09);
-                box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
-                margin-bottom: 8px;
-            }}
-            .pastel-blue {{
-                background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%);
-                border-color: #b7d7fa;
-                border-left: 4px solid #60a5fa;
-            }}
-            .pastel-mint {{
-                background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%);
-                border-color: #aee3cb;
-                border-left: 4px solid #34d399;
-            }}
-            .pastel-peach {{
-                background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%);
-                border-color: #f3ccb0;
-                border-left: 4px solid #fb923c;
-            }}
-            .pastel-lavender {{
-                background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%);
-                border-color: #d3c2fa;
-                border-left: 4px solid #a78bfa;
-            }}
-            .pastel-label {{
-                font-size: 0.78rem;
-                font-weight: 500;
-                color: #334155;
-                margin-bottom: 3px;
-            }}
-            .pastel-value {{
-                font-size: 1.24rem;
-                font-weight: 700;
-                color: #0f172a;
-                line-height: 1.2;
-                display: flex;
-                align-items: baseline;
-                gap: 6px;
-                flex-wrap: wrap;
-            }}
-            .pastel-unit {{
-                font-size: 0.82rem;
-                font-weight: 600;
-                color: #475569;
-            }}
-            .chart-card {{
-                background: #ffffff;
-                border: 1.5px solid #e2e8f0;
-                border-radius: 13px;
-                overflow: hidden;
-                margin-bottom: 10px;
-                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-            }}
-            .chart-header {{
-                padding: 8px 14px;
-                font-size: 0.92rem;
-                font-weight: 700;
-                color: #0f172a;
-                border-bottom: 1px solid rgba(15, 23, 42, 0.06);
-            }}
-            .chart-header-blue {{
-                background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%);
-                border-left: 4px solid #60a5fa;
-            }}
-            .chart-header-mint {{
-                background: linear-gradient(90deg, #d7f5e8 0%, #ecfaf3 100%);
-                border-left: 4px solid #34d399;
-            }}
-            .chart-header-peach {{
-                background: linear-gradient(90deg, #ffe7d4 0%, #fff4eb 100%);
-                border-left: 4px solid #fb923c;
-            }}
-            .chart-header-lavender {{
-                background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%);
-                border-left: 4px solid #a78bfa;
-            }}
-            .chart-header-rose {{
-                background: linear-gradient(90deg, #fde8e8 0%, #fef6dc 50%, #e4f7ec 100%);
-                border-left: 4px solid #f28b82;
-            }}
-            .chart-body {{
-                padding: 8px 12px 4px 12px;
-            }}
-            /* กล่องเข้าสู่ระบบเดี่ยว แนวพาสเทล แดง · น้ำเงิน · เขียว (ไม่ซ้อน) */
-            .login-box-marker {{
-                display: none;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) {{
-                position: relative;
-                background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important;
-                border: 2px solid #93c5fd !important;
-                border-radius: 20px !important;
-                padding: 22px 24px 20px 24px !important;
-                margin-top: 2.5rem !important;
-                box-shadow: 0 12px 30px rgba(59, 130, 246, 0.12), 0 4px 12px rgba(16, 185, 129, 0.08) !important;
-                overflow: hidden;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker)::before {{
-                content: "";
-                position: absolute;
-                top: 0;
-                left: 0;
-                right: 0;
-                height: 6px;
-                background: linear-gradient(90deg, #f28b82 0%, #60a5fa 50%, #4ade80 100%);
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) > div,
-            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stVerticalBlock"] {{
-                background: transparent !important;
-                border: none !important;
-                box-shadow: none !important;
-                padding: 0 !important;
-                margin: 0 !important;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) .stTextInput {{
-                margin-bottom: 10px !important;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) .stTextInput > div > div > input {{
-                background: rgba(255, 255, 255, 0.94) !important;
-                border: 1.5px solid #bfdbfe !important;
-                border-radius: 12px !important;
-                color: #0f172a !important;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) .stTextInput > div > div > input:focus {{
-                border-color: #60a5fa !important;
-                box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2) !important;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] {{
-                margin-top: 8px !important;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button {{
-                background: linear-gradient(90deg, #f4978e 0%, #60a5fa 52%, #4ade80 100%) !important;
-                color: #0f172a !important;
-                font-weight: 700 !important;
-                border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
-                border-radius: 12px !important;
-                min-height: 42px !important;
-                box-shadow: 0 4px 12px rgba(96, 165, 250, 0.22) !important;
-            }}
-            div[data-testid="stForm"]:has(.login-box-marker) [data-testid="stFormSubmitButton"] > button:hover {{
-                filter: brightness(1.03);
-            }}
-            .login-title {{
-                font-size: 1.48rem;
-                font-weight: 700;
-                margin: 2px 0 16px 0;
-                text-align: center;
-                background: linear-gradient(90deg, #be123c 0%, #1d4ed8 55%, #047857 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-            }}
-
-            /* เฉพาะหน้าจอโทรศัพท์มือถือ: ล็อกปุ่มออกจากระบบไว้ขวาบน ขนาดกะทัดรัด */
-            @media (max-width: 768px) {{
-                .block-container {{
-                    padding-top: 2.9rem !important;
-                    padding-left: 0.7rem !important;
-                    padding-right: 0.7rem !important;
-                }}
-                div[data-testid="stVerticalBlock"]:has(.admin-header-marker) > div[data-testid="stHorizontalBlock"],
-                div[data-testid="stHorizontalBlock"]:has(.logout-btn-marker) {{
-                    display: flex !important;
-                    flex-direction: row !important;
-                    flex-wrap: nowrap !important;
-                    align-items: center !important;
-                    justify-content: space-between !important;
-                    gap: 6px !important;
-                }}
-                div[data-testid="stHorizontalBlock"]:has(.logout-btn-marker) > div[data-testid="stColumn"]:last-child {{
-                    flex: 0 0 auto !important;
-                    width: auto !important;
-                    min-width: 0 !important;
-                    margin-left: auto !important;
-                }}
-                div[data-testid="stVerticalBlock"]:has(.logout-btn-marker),
-                div[data-testid="stColumn"]:has(.logout-btn-marker) {{
-                    display: flex !important;
-                    justify-content: flex-end !important;
-                    align-items: center !important;
-                }}
-                div[data-testid="stElementContainer"]:has(.logout-btn-marker) + div[data-testid="stElementContainer"] button,
-                div[data-testid="stVerticalBlock"]:has(.logout-btn-marker) button[kind="secondary"] {{
-                    width: auto !important;
-                    min-width: 0 !important;
-                    min-height: 28px !important;
-                    height: 28px !important;
-                    padding: 2px 9px !important;
-                    font-size: 0.74rem !important;
-                    border-radius: 8px !important;
-                    white-space: nowrap !important;
-                    float: right !important;
-                }}
-                .admin-title {{
-                    font-size: 0.92rem !important;
-                    white-space: normal !important;
-                    line-height: 1.25 !important;
-                }}
-                .office-hero-box {{
-                    min-height: 34px;
-                    padding: 5px 10px;
-                    gap: 5px;
-                    flex: 1 1 auto;
-                    min-width: 0;
-                }}
-                .office-hero-prefix,
-                .office-hero-name {{
-                    font-size: 0.88rem;
-                }}
-                .office-hero-code {{
-                    font-size: 0.78rem;
-                    padding: 1px 7px;
-                }}
-            }}
-            {table_css}
-        </style>
-        """,
-        unsafe_allow_html=True,
+    css_html = (
+        '<link rel="preconnect" href="https://fonts.googleapis.com">'
+        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">'
+        "<style>"
+        "html, body, [class*='css'], .stMarkdown, .stTextInput, .stSelectbox, button { font-family: 'Prompt', 'Noto Sans Thai', sans-serif !important; }"
+        "[data-testid='stSidebar'], [data-testid='collapsedControl'], button[kind='headerNoPadding'] { display: none !important; width: 0 !important; }"
+        ".block-container { padding-top: 3.2rem !important; padding-bottom: 1.0rem !important; padding-left: 1.25rem !important; padding-right: 1.25rem !important; max-width: 100% !important; }"
+        ".admin-header-marker { display: none; }"
+        "div[data-testid='stVerticalBlock']:has(.admin-header-marker) { background: linear-gradient(115deg, #eef6ff 0%, #fbf7ff 52%, #fff0f4 100%); border: 2px solid #c48ad4 !important; border-radius: 14px; padding: 8px 14px; margin-top: 2px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
+        ".admin-title { font-size: 1.12rem; font-weight: 700; color: #1e3a8a; margin: 0; line-height: 1.2; }"
+        ".admin-filter-inline { font-size: 0.76rem; font-weight: 600; color: #9f1239; text-align: right; white-space: nowrap; }"
+        ".office-hero-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 13px; background: linear-gradient(115deg, #dceeff 0%, #f3e8ff 52%, #ffe3e9 100%); border: 2px solid #c48ad4 !important; box-shadow: 0 2px 8px rgba(148, 163, 184, 0.14); }"
+        ".office-hero-prefix { font-size: 1.05rem; font-weight: 600; color: #0f172a; }"
+        ".office-hero-sep { font-size: 1rem; font-weight: 500; color: #64748b; }"
+        ".office-hero-name { font-size: 1.12rem; font-weight: 700; color: #1e3a8a; }"
+        ".office-hero-code { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 0.92rem; font-weight: 700; color: #9f1239; background: rgba(255, 255, 255, 0.95); border: 1.5px solid #e58eb0; }"
+        "div[data-testid='stButton'] > button[kind='secondary'] { border-radius: 11px !important; border: 1.8px solid #c48ee8 !important; background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important; color: #5b21b6 !important; font-weight: 600 !important; min-height: 34px !important; padding: 0.25rem 0.7rem !important; font-size: 0.84rem !important; white-space: nowrap !important; }"
+        ".pastel-card { border-radius: 11px; padding: 10px 14px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 8px; }"
+        ".pastel-blue { background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%); border-color: #b7d7fa; border-left: 4px solid #60a5fa; }"
+        ".pastel-mint { background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%); border-color: #aee3cb; border-left: 4px solid #34d399; }"
+        ".pastel-peach { background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%); border-color: #f3ccb0; border-left: 4px solid #fb923c; }"
+        ".pastel-lavender { background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%); border-color: #d3c2fa; border-left: 4px solid #a78bfa; }"
+        ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; }"
+        ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; }"
+        ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
+        ".chart-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 13px; overflow: hidden; margin-bottom: 10px; }"
+        ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }"
+        ".chart-header-blue { background: linear-gradient(90deg, #dceeff 0%, #eef6ff 100%); border-left: 4px solid #60a5fa; }"
+        ".chart-header-mint { background: linear-gradient(90deg, #d7f5e8 0%, #ecfaf3 100%); border-left: 4px solid #34d399; }"
+        ".chart-header-peach { background: linear-gradient(90deg, #ffe7d4 0%, #fff4eb 100%); border-left: 4px solid #fb923c; }"
+        ".chart-header-lavender { background: linear-gradient(90deg, #eadfff 0%, #f5f0ff 100%); border-left: 4px solid #a78bfa; }"
+        ".chart-header-rose { background: linear-gradient(90deg, #fde8e8 0%, #fef6dc 50%, #e4f7ec 100%); border-left: 4px solid #f28b82; }"
+        ".chart-body { padding: 8px 12px 4px 12px; }"
+        ".login-box-marker { display: none; }"
+        "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
+        ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
+        "@media (max-width: 768px) {"
+        "  .block-container { padding-top: 2.6rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
+        "  .admin-title { font-size: 0.92rem !important; }"
+        "  .office-hero-box { min-height: 34px; padding: 5px 10px; gap: 5px; }"
+        "  .office-hero-prefix, .office-hero-name { font-size: 0.86rem; }"
+        "  .office-hero-code { font-size: 0.76rem; padding: 1px 7px; }"
+        "  div[data-testid='stButton'] > button[kind='secondary'] { min-height: 28px !important; height: 28px !important; padding: 2px 8px !important; font-size: 0.72rem !important; border-radius: 8px !important; }"
+        "}"
+        + table_css
+        + "</style>"
     )
+    _emit_html(css_html)
 
 
 def _render_logout_button(key_name: str) -> None:
-    st.markdown('<span class="logout-btn-marker"></span>', unsafe_allow_html=True)
-    if st.button("ออกจากระบบ", key=key_name, type="secondary", width="stretch"):
+    if st.button("ออกจากระบบ", key=key_name, type="secondary"):
         st.session_state.pop("auth", None)
         st.session_state["page"] = "table"
         st.rerun()
@@ -1031,7 +718,6 @@ def _style_summary_table(summary_df: pd.DataFrame, is_province_scope: bool):
     ordered_df = summary_df.sort_values("รวมทั้งหมด", ascending=False).reset_index(
         drop=True
     )
-
     palette_cycle = list(PROVINCE_PASTEL_COLORS.values())
 
     def _row_bg(row: pd.Series) -> list[str]:
@@ -1045,7 +731,6 @@ def _style_summary_table(summary_df: pd.DataFrame, is_province_scope: bool):
 
     num_cols = ["จำนวนแถว"] + [spec[0] for spec in SUMMARY_SPECS] + ["รวมทั้งหมด"]
     format_map = {col: _format_number_cell for col in num_cols if col in ordered_df.columns}
-
     return ordered_df.style.apply(_row_bg, axis=1).format(format_map)
 
 
@@ -1073,16 +758,14 @@ def render_dashboard_page(
 
     with st.container():
         st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-        d_left, d_back, d_out = st.columns(
-            [4.8, 0.85, 0.75], vertical_alignment="center"
-        )
+        d_left, d_back, d_out = st.columns([4.8, 1.0, 0.9], vertical_alignment="center")
         with d_left:
             st.markdown(
                 f'<div class="admin-title">{escape(header_title)}</div>',
                 unsafe_allow_html=True,
             )
         with d_back:
-            if st.button("กลับหน้าข้อมูล", key="dash_back_btn", type="secondary", width="stretch"):
+            if st.button("กลับหน้าข้อมูล", key="dash_back_btn", type="secondary"):
                 st.session_state["page"] = "table"
                 st.rerun()
         with d_out:
@@ -1123,17 +806,11 @@ def render_dashboard_page(
     chart_slots = [row1_left, row1_right, row2_left, row2_right]
 
     for slot, (label, _, theme, _) in zip(chart_slots, SUMMARY_SPECS):
-        bar_color, header_cls = chart_styles.get(
-            theme, ("#60a5fa", "chart-header-blue")
-        )
-        card_header = (
-            f"{label} 7 อันดับแรก บาท" if is_province_scope else f"{label} บาท"
-        )
+        bar_color, header_cls = chart_styles.get(theme, ("#60a5fa", "chart-header-blue"))
+        card_header = f"{label} 7 อันดับแรก บาท" if is_province_scope else f"{label} บาท"
         with slot:
             st.markdown(
-                f'<div class="chart-card">'
-                f'<div class="chart-header {header_cls}">{escape(card_header)}</div>'
-                f'<div class="chart-body">',
+                f'<div class="chart-card"><div class="chart-header {header_cls}">{escape(card_header)}</div><div class="chart-body">',
                 unsafe_allow_html=True,
             )
             _render_horizontal_bar_chart(
@@ -1147,15 +824,9 @@ def render_dashboard_page(
             )
             st.markdown("</div></div>", unsafe_allow_html=True)
 
-    dynamic_height = (
-        max(310, min(680, len(summary_df) * 28 + 90))
-        if is_province_scope
-        else 310
-    )
+    dynamic_height = max(310, min(680, len(summary_df) * 28 + 90)) if is_province_scope else 310
     st.markdown(
-        f'<div class="chart-card">'
-        f'<div class="chart-header chart-header-rose">{escape(rank_title)}</div>'
-        f'<div class="chart-body">',
+        f'<div class="chart-card"><div class="chart-header chart-header-rose">{escape(rank_title)}</div><div class="chart-body">',
         unsafe_allow_html=True,
     )
     _render_horizontal_bar_chart(
@@ -1169,15 +840,11 @@ def render_dashboard_page(
     )
     st.markdown("</div></div>", unsafe_allow_html=True)
 
-    styled_table = _style_summary_table(
-        summary_df, is_province_scope=not is_province_scope
-    )
+    styled_table = _style_summary_table(summary_df, is_province_scope=not is_province_scope)
     st.dataframe(styled_table, width="stretch", hide_index=True, height=360)
 
     if is_province_scope:
-        st.caption(
-            f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col}"
-        )
+        st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col}")
     else:
         st.caption(
             f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
@@ -1192,9 +859,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         with st.form("login_form"):
             st.markdown('<span class="login-box-marker"></span>', unsafe_allow_html=True)
             st.markdown('<div class="login-title">เข้าสู่ระบบ</div>', unsafe_allow_html=True)
-            username = st.text_input(
-                "Username", placeholder="เช่น 40000, ขอนแก่น หรือ 40000105"
-            ).strip()
+            username = st.text_input("Username", placeholder="เช่น 40000, ขอนแก่น หรือ 40000105").strip()
             password = st.text_input("Password", type="password", placeholder="1234").strip()
             submitted = st.form_submit_button("เข้าสู่ระบบ", width="stretch")
 
@@ -1202,7 +867,6 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         return
 
     admin_user = get_admin_username()
-
     if not username or not password:
         st.error("กรุณากรอก Username และ Password")
         return
@@ -1226,9 +890,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         st.error("Password ไม่ถูกต้อง (ต้องใช้ 1234)")
         return
 
-    lookup_df, lookup_err = load_lookup_dataframe(
-        use_service_account, OFFICE_LOOKUP_SHEET, cache_bust
-    )
+    lookup_df, lookup_err = load_lookup_dataframe(use_service_account, OFFICE_LOOKUP_SHEET, cache_bust)
     if lookup_err or lookup_df.empty:
         st.error(
             f'ไม่สามารถตรวจสอบรหัสจากชีต "{OFFICE_LOOKUP_SHEET}" ได้'
@@ -1236,9 +898,7 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
         )
         return
 
-    is_prov, matched_prov_code, prov_prefix, prov_name = match_province_login(
-        username, lookup_df
-    )
+    is_prov, matched_prov_code, prov_prefix, prov_name = match_province_login(username, lookup_df)
     if is_prov:
         st.session_state["auth"] = {
             "role": "province",
@@ -1267,18 +927,12 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
 
 
 def main() -> None:
-    if "cache_bust" not in st.session_state:
-        st.session_state["cache_bust"] = 0
-    if "compact_table" not in st.session_state:
-        st.session_state["compact_table"] = True
-    if "gid" not in st.session_state:
-        st.session_state["gid"] = DEFAULT_GID
-    if "lookup_sheet_name" not in st.session_state:
-        st.session_state["lookup_sheet_name"] = OFFICE_LOOKUP_SHEET
-    if "worksheet_name" not in st.session_state:
-        st.session_state["worksheet_name"] = ""
-    if "page" not in st.session_state:
-        st.session_state["page"] = "table"
+    st.session_state.setdefault("cache_bust", 0)
+    st.session_state.setdefault("compact_table", True)
+    st.session_state.setdefault("gid", DEFAULT_GID)
+    st.session_state.setdefault("lookup_sheet_name", OFFICE_LOOKUP_SHEET)
+    st.session_state.setdefault("worksheet_name", "")
+    st.session_state.setdefault("page", "table")
 
     use_service_account = "gcp_service_account" in st.secrets
 
@@ -1300,16 +954,10 @@ def main() -> None:
 
     try:
         if use_service_account:
-            df = load_sheet_via_service_account(
-                SHEET_ID, worksheet_name, st.session_state["cache_bust"]
-            )
+            df = load_sheet_via_service_account(SHEET_ID, worksheet_name, st.session_state["cache_bust"])
         else:
-            df = load_sheet_via_csv(
-                SHEET_ID, gid, st.session_state["cache_bust"]
-            )
-        lookup_df, _ = load_lookup_dataframe(
-            use_service_account, lookup_sheet_name, st.session_state["cache_bust"]
-        )
+            df = load_sheet_via_csv(SHEET_ID, gid, st.session_state["cache_bust"])
+        lookup_df, _ = load_lookup_dataframe(use_service_account, lookup_sheet_name, st.session_state["cache_bust"])
     except Exception as exc:
         st.error(f"ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: {exc}")
         return
@@ -1320,9 +968,7 @@ def main() -> None:
 
     code_col = find_code_column(df)
     if code_col is None:
-        st.error(
-            "ไม่พบคอลัมน์รหัสในชีต รองรับ รหัส ปณ. รหัสไปรษณีย์ รหัสที่ทำการ รหัส"
-        )
+        st.error("ไม่พบคอลัมน์รหัสในชีต รองรับ รหัส ปณ. รหัสไปรษณีย์ รหัสที่ทำการ รหัส")
         if role == "admin":
             st.caption(f"คอลัมน์ที่พบ: {list(df.columns)}")
             st.dataframe(df.head(5), width="stretch", hide_index=True)
@@ -1355,22 +1001,16 @@ def main() -> None:
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
             left_col, dash_col, lbl_col, filter_col, cfg_col, out_col = st.columns(
-                [1.45, 0.56, 0.42, 1.15, 0.44, 0.52], vertical_alignment="center"
+                [1.45, 0.7, 0.45, 1.25, 0.65, 0.85], vertical_alignment="center"
             )
             with left_col:
-                st.markdown(
-                    '<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>',
-                    unsafe_allow_html=True,
-                )
+                st.markdown('<div class="admin-title">ข้อมูล ปณอ. แต่ละที่ทำการ</div>', unsafe_allow_html=True)
             with dash_col:
-                if st.button("แดชบอร์ด", key="admin_dash_btn", type="secondary", width="stretch"):
+                if st.button("แดชบอร์ด", key="admin_dash_btn", type="secondary"):
                     st.session_state["page"] = "dashboard"
                     st.rerun()
             with lbl_col:
-                st.markdown(
-                    f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>',
-                    unsafe_allow_html=True,
-                )
+                st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
             with filter_col:
                 selected_code = st.selectbox(
                     f"กรองตาม {code_col}",
@@ -1385,20 +1025,14 @@ def main() -> None:
                         "บีบตารางแนวนอนสุด",
                         value=st.session_state["compact_table"],
                     )
-                    new_gid = (
-                        st.text_input("GID ของชีตหลัก", value=gid).strip()
-                        or DEFAULT_GID
-                    )
-                    new_lookup = (
-                        st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=lookup_sheet_name).strip()
-                        or OFFICE_LOOKUP_SHEET
-                    )
+                    new_gid = st.text_input("GID ของชีตหลัก", value=gid).strip() or DEFAULT_GID
+                    new_lookup = st.text_input("ชื่อชีตรายชื่อที่ทำการ", value=lookup_sheet_name).strip() or OFFICE_LOOKUP_SHEET
                     new_ws = (
                         st.text_input("ชื่อแท็บหลัก Service Account", value=worksheet_name).strip()
                         if use_service_account
                         else ""
                     )
-                    if st.button("อัปเดตข้อมูลจาก Google Sheets", key="refresh_sheets_btn", type="primary", width="stretch"):
+                    if st.button("อัปเดตข้อมูลจาก Google Sheets", key="refresh_sheets_btn", type="primary"):
                         st.session_state["gid"] = new_gid
                         st.session_state["lookup_sheet_name"] = new_lookup
                         st.session_state["worksheet_name"] = new_ws
@@ -1426,22 +1060,16 @@ def main() -> None:
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
             left_col, dash_col, lbl_col, filter_col, out_col = st.columns(
-                [1.85, 0.58, 0.45, 1.15, 0.55], vertical_alignment="center"
+                [1.85, 0.75, 0.5, 1.25, 0.85], vertical_alignment="center"
             )
             with left_col:
-                st.markdown(
-                    f'<div class="admin-title">ข้อมูล ปณอ. จังหวัด{escape(province_name)}</div>',
-                    unsafe_allow_html=True,
-                )
+                st.markdown(f'<div class="admin-title">ข้อมูล ปณอ. จังหวัด{escape(province_name)}</div>', unsafe_allow_html=True)
             with dash_col:
-                if st.button("แดชบอร์ด", key="prov_dash_btn", type="secondary", width="stretch"):
+                if st.button("แดชบอร์ด", key="prov_dash_btn", type="secondary"):
                     st.session_state["page"] = "dashboard"
                     st.rerun()
             with lbl_col:
-                st.markdown(
-                    f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>',
-                    unsafe_allow_html=True,
-                )
+                st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
             with filter_col:
                 selected_code = st.selectbox(
                     f"กรองตาม {code_col}",
@@ -1456,32 +1084,23 @@ def main() -> None:
     else:
         found, matched_code, _ = match_office_in_lookup(lookup_df, user)
         if not lookup_df.empty and not found:
-            st.error(
-                f'ไม่พบรหัสที่ทำการ `{user}` ในชีต `{lookup_sheet_name}` แล้ว กรุณาติดต่อผู้ดูแลระบบ'
-            )
+            st.error(f'ไม่พบรหัสที่ทำการ `{user}` ในชีต `{lookup_sheet_name}` แล้ว กรุณาติดต่อผู้ดูแลระบบ')
             return
 
         active_code = matched_code if found else user
         view_df = filter_office_rows(df, code_col, active_code)
-        office_name = get_office_name_from_lookup(lookup_df, active_code, view_df) or str(
-            auth.get("office_name", "")
-        ).strip()
+        office_name = get_office_name_from_lookup(lookup_df, active_code, view_df) or str(auth.get("office_name", "")).strip()
         name_html = (
-            f'<span class="office-hero-sep">·</span>'
-            f'<span class="office-hero-name">{escape(office_name)}</span>'
+            f'<span class="office-hero-sep">·</span><span class="office-hero-name">{escape(office_name)}</span>'
             if office_name
             else ""
         )
         code_html = f'<span class="office-hero-code">{escape(active_code)}</span>'
 
-        head_left, head_right = st.columns([5.8, 0.85], vertical_alignment="center")
+        head_left, head_right = st.columns([5.8, 1.0], vertical_alignment="center")
         with head_left:
             st.markdown(
-                f'<div class="office-hero-box">'
-                f'<span class="office-hero-prefix">ข้อมูล ปณอ.</span>'
-                f'{name_html}'
-                f'{code_html}'
-                f'</div>',
+                f'<div class="office-hero-box"><span class="office-hero-prefix">ข้อมูล ปณอ.</span>{name_html}{code_html}</div>',
                 unsafe_allow_html=True,
             )
         with head_right:
@@ -1506,9 +1125,7 @@ def main() -> None:
     )
 
     if role == "admin":
-        st.caption(
-            f"ลิงก์ต้นฉบับ: https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit?gid={gid}#gid={gid}"
-        )
+        st.caption(f"ลิงก์ต้นฉบับ: https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit?gid={gid}#gid={gid}")
 
 
 if __name__ == "__main__":
