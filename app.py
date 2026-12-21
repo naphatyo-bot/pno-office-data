@@ -590,6 +590,9 @@ def inject_styles(compact_table: bool) -> None:
         "  .admin-filter-box [data-testid='stHorizontalBlock'] { gap: 0.35rem !important; }"
         "  .admin-filter-box [data-testid='stSelectbox'] { width: 210px !important; max-width: 210px !important; }"
         "  .admin-filter-box [data-testid='stPopover'] { width: auto !important; }"
+        "  .prov-filter-box { flex: 0 0 auto !important; display: flex !important; align-items: center !important; gap: 8px !important; margin-left: 14px !important; }"
+        "  .prov-filter-box [data-testid='stHorizontalBlock'] { gap: 0.35rem !important; }"
+        "  .prov-filter-box [data-testid='stSelectbox'] { width: 190px !important; max-width: 190px !important; }"
         "}"
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
@@ -1081,8 +1084,8 @@ def main() -> None:
 
         with st.container():
             st.markdown('<span class="admin-header-marker"></span>', unsafe_allow_html=True)
-            left_col, dash_col, lbl_col, filter_col, out_col = st.columns(
-                [1.85, 0.78, 0.58, 1.35, 1.05], vertical_alignment="center"
+            left_col, dash_col, mid_col, out_col = st.columns(
+                [1.3, 0.8, 2.3, 1.0], vertical_alignment="center"
             )
             with left_col:
                 st.markdown(f'<div class="admin-title">ข้อมูล ปณอ. จังหวัด{escape(province_name)}</div>', unsafe_allow_html=True)
@@ -1090,15 +1093,19 @@ def main() -> None:
                 if st.button("แดชบอร์ด", key="prov_dash_btn", type="secondary"):
                     st.session_state["page"] = "dashboard"
                     st.rerun()
-            with lbl_col:
-                st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
-            with filter_col:
-                selected_code = st.selectbox(
-                    f"กรองตาม {code_col}",
-                    codes,
-                    format_func=format_prov_code_option,
-                    label_visibility="collapsed",
-                )
+            with mid_col:
+                st.markdown('<div class="prov-filter-box">', unsafe_allow_html=True)
+                lbl_c, sel_c = st.columns([0.62, 1.45], vertical_alignment="center")
+                with lbl_c:
+                    st.markdown(f'<div class="admin-filter-inline">กรอง {escape(code_col)}</div>', unsafe_allow_html=True)
+                with sel_c:
+                    selected_code = st.selectbox(
+                        f"กรองตาม {code_col}",
+                        codes,
+                        format_func=format_prov_code_option,
+                        label_visibility="collapsed",
+                    )
+                st.markdown("</div>", unsafe_allow_html=True)
             with out_col:
                 _render_logout_button("prov_logout_btn")
 
