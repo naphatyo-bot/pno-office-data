@@ -14,7 +14,8 @@ except Exception:  # pragma: no cover
 SHEET_ID = "17PlF8hjbYEzNpj41cxEUNcavmdK0hts_LsgrG4K9A2M"
 DEFAULT_GID = "0"
 OFFICE_LOOKUP_SHEET = "รหัสและที่ทำการ"
-ADMIN_PASSWORD = "1234"
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "123456789"
 OFFICE_PASSWORD = "1234"
 
 PROVINCE_PREFIX_MAP: dict[str, str] = {
@@ -86,15 +87,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-
-def get_admin_username() -> str:
-    auth_cfg = st.secrets.get("auth", {})
-    return str(
-        auth_cfg.get("admin_username")
-        or st.secrets.get("admin_username")
-        or "admin"
-    ).strip()
 
 
 def _make_unique_columns(raw_cols: list[str]) -> list[str]:
@@ -1114,16 +1106,15 @@ def login_screen(use_service_account: bool, cache_bust: int) -> None:
     if not submitted:
         return
 
-    admin_user = get_admin_username()
     if not username or not password:
         st.error("กรุณากรอก Username และ Password")
         return
 
-    if username.lower() == admin_user.lower():
+    if username.lower() == ADMIN_USERNAME.lower():
         if password == ADMIN_PASSWORD:
             st.session_state["auth"] = {
                 "role": "admin",
-                "user": admin_user,
+                "user": ADMIN_USERNAME,
                 "office_name": "",
                 "province_prefix": "",
                 "province_name": "",
