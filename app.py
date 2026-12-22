@@ -394,6 +394,27 @@ def find_matching_column(df: pd.DataFrame, keywords: list[str]) -> str | None:
     return None
 
 
+def _is_closed_or_dissolved_status(raw: object) -> bool:
+    text = re.sub(r"\s+", " ", str(raw).strip())
+    if not text:
+        return False
+    return (
+        "ปิดชั่วคราว" in text
+        or "ยุบเลิก" in text
+        or bool(re.search(r"(^|[\s/,(])ยุบ", text))
+    )
+
+
+def filter_active_expense_rows(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty:
+        return df
+    status_col = find_matching_column(df, ["สถานะ ปณอ.", "สถานะปณอ", "สถานะ"])
+    if not status_col or status_col not in df.columns:
+        return df
+    closed_mask = df[status_col].map(_is_closed_or_dissolved_status)
+    return df[~closed_mask]
+
+
 def _normalize_period_unit(unit_text: str) -> str:
     cleaned = re.sub(r"\s+", " ", str(unit_text).strip())
     if not cleaned:
@@ -470,12 +491,7 @@ def count_office_status(df: pd.DataFrame) -> tuple[int, int]:
         if not text:
             continue
 
-        is_closed_or_dissolved = (
-            "ปิดชั่วคราว" in text
-            or "ยุบเลิก" in text
-            or bool(re.search(r"(^|[\s/,(])ยุบ", text))
-        )
-        if is_closed_or_dissolved:
+        if _is_closed_or_dissolved_status(text):
             closed_or_dissolved_count += 1
             continue
 
@@ -736,12 +752,13 @@ def _render_logout_button(key_name: str) -> None:
 
 
 def render_summary_cards(df: pd.DataFrame) -> None:
+    expense_df = filter_active_expense_rows(df)
     cards_html: list[str] = ['<div class="summary-grid">']
     total_expense = 0.0
 
     for label, keywords, theme, unit in SUMMARY_SPECS:
-        matched_col = find_matching_column(df, keywords)
-        total = sum_column(df, matched_col)
+        matched_col = find_matching_column(expense_df, keywords)
+        total = sum_column(expense_df, matched_col)
         total_expense += total
         formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
         cards_html.append(
@@ -773,7 +790,7 @@ def render_summary_cards(df: pd.DataFrame) -> None:
     )
     cards_html.append(
         '<div class="pastel-card pastel-total">'
-        '<div class="pastel-label" title="ค่าใช้จ่ายทั้งหมด (รวม 4 รายการ)">ค่าใช้จ่ายทั้งหมด</div>'
+        '<div class="pastel-label" title="ค่าใช้จ่ายทั้งหมด (ไม่รวมสถานะปิด/ยุบ)">ค่าใช้จ่ายทั้งหมด</div>'
         f'<div class="pastel-value" title="{escape(total_formatted)} บาท">{escape(total_formatted)}'
         '<span class="pastel-unit">บาท</span></div>'
         "</div>"
@@ -977,6 +994,7 @@ def render_dashboard_page(
         if is_province_scope
         else df
     )
+    active_scoped_df = filter_active_expense_rows(scoped_df)
 
     header_title = (
         f"แดชบอร์ดสรุปข้อมูล ปณอ. จังหวัด{province_name}"
@@ -1003,15 +1021,15 @@ def render_dashboard_page(
 
     if is_province_scope:
         summary_df = build_office_summary_in_province(
-            scoped_df, code_col, lookup_df, province_name
+            active_scoped_df, code_col, lookup_df, province_name
         )
         label_col = "ที่ทำการ"
-        rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name}"
+        rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name} (ไม่รวมสถานะปิด/ยุบ)"
         top_n_for_cards: int | None = 7
     else:
-        summary_df = build_province_summary(scoped_df, code_col)
+        summary_df = build_province_summary(active_scoped_df, code_col)
         label_col = "จังหวัด"
-        rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด"
+        rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด (ไม่รวมสถานะปิด/ยุบ)"
         top_n_for_cards = None
 
     if summary_df.empty:
@@ -1065,11 +1083,11 @@ def render_dashboard_page(
         st.dataframe(styled_table, use_container_width=True, hide_index=True, height=360)
 
     if is_province_scope:
-        st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col}")
+        st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col} | ยอดรวมไม่นับแถวที่ปิดชั่วคราว/ยุบ")
     else:
         st.caption(
             f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
-            "38=บึงกาฬ 39=หนองบัวลำภู 40=ขอนแก่น 41=อุดรธานี 42=เลย 43=หนองคาย 44=มหาสารคาม 46=กาฬสินธุ์"
+            "38=บึงกาฬ 39=หนองบัวลำภู 40=ขอนแก่น 41=อุดรธานี 42=เลย 43=หนองคาย 44=มหาสารคาม 46=กาฬสินธุ์ | ยอดรวมไม่นับแถวที่ปิดชั่วคราว/ยุบ"
         )
 
 
