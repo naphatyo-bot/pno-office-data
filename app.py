@@ -394,6 +394,40 @@ def find_matching_column(df: pd.DataFrame, keywords: list[str]) -> str | None:
     return None
 
 
+def count_office_status(df: pd.DataFrame) -> tuple[int, int]:
+    if df is None or df.empty:
+        return 0, 0
+
+    status_col = find_matching_column(df, ["สถานะ ปณอ.", "สถานะปณอ", "สถานะ"])
+    if not status_col or status_col not in df.columns:
+        return 0, 0
+
+    normal_count = 0
+    closed_or_dissolved_count = 0
+
+    for raw in df[status_col]:
+        text = re.sub(r"\s+", " ", str(raw).strip())
+        if not text:
+            continue
+
+        is_closed_or_dissolved = (
+            "ปิดชั่วคราว" in text
+            or "ยุบเลิก" in text
+            or bool(re.search(r"(^|[\s/,(])ยุบ", text))
+        )
+        if is_closed_or_dissolved:
+            closed_or_dissolved_count += 1
+            continue
+
+        is_normal = text == "ปกติ" or (
+            text.startswith("ปกติ") and not text.startswith("ไม่ปกติ")
+        )
+        if is_normal:
+            normal_count += 1
+
+    return normal_count, closed_or_dissolved_count
+
+
 def _extract_number_from_value(val: object) -> float:
     if val is None:
         return 0.0
@@ -562,11 +596,13 @@ def inject_styles(compact_table: bool) -> None:
         "div[data-testid='stButton'] > button[kind='secondary'] { border-radius: 11px !important; border: 1.8px solid #c48ee8 !important; background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important; color: #5b21b6 !important; font-weight: 600 !important; min-height: 34px !important; padding: 0.25rem 0.7rem !important; font-size: 0.84rem !important; white-space: nowrap !important; }"
         ".logout-slot-marker { display: none; }"
         ".summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; width: 100%; }"
+        ".status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; width: 100%; }"
         ".pastel-card { border-radius: 11px; padding: 10px 14px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 0; width: 100%; min-width: 0; box-sizing: border-box; }"
         ".pastel-blue { background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%); border-color: #b7d7fa; border-left: 4px solid #60a5fa; }"
         ".pastel-mint { background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%); border-color: #aee3cb; border-left: 4px solid #34d399; }"
         ".pastel-peach { background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%); border-color: #f3ccb0; border-left: 4px solid #fb923c; }"
         ".pastel-lavender { background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%); border-color: #d3c2fa; border-left: 4px solid #a78bfa; }"
+        ".pastel-rose { background: linear-gradient(135deg, #ffe8ee 0%, #fff6f8 100%); border-color: #f4b8c8; border-left: 4px solid #fb7185; }"
         ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
         ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
         ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
@@ -604,6 +640,7 @@ def inject_styles(compact_table: bool) -> None:
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
         "  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }"
+        "  .status-grid { grid-template-columns: minmax(0, 1fr); }"
         "  .dash-grid-2 { grid-template-columns: minmax(0, 1fr); }"
         "  .bar-row { grid-template-columns: 92px minmax(0, 1fr) 72px; }"
         "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
@@ -644,7 +681,21 @@ def render_summary_cards(df: pd.DataFrame) -> None:
             f"</div>"
         )
     cards_html.append("</div>")
-    st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+    normal_count, closed_or_dissolved_count = count_office_status(df)
+    status_html = (
+        '<div class="status-grid">'
+        '<div class="pastel-card pastel-mint">'
+        '<div class="pastel-label">สถานะ ปกติ</div>'
+        f'<div class="pastel-value">{normal_count:,}<span class="pastel-unit">รายการ</span></div>'
+        "</div>"
+        '<div class="pastel-card pastel-rose">'
+        '<div class="pastel-label">ปิดชั่วคราว / ยุบ</div>'
+        f'<div class="pastel-value">{closed_or_dissolved_count:,}<span class="pastel-unit">รายการ</span></div>'
+        "</div>"
+        "</div>"
+    )
+    st.markdown("".join(cards_html) + status_html, unsafe_allow_html=True)
 
 
 def _build_bar_panel_html(
