@@ -405,14 +405,23 @@ def _is_closed_or_dissolved_status(raw: object) -> bool:
     )
 
 
+def _is_normal_status(raw: object) -> bool:
+    text = re.sub(r"\s+", " ", str(raw).strip())
+    if not text or _is_closed_or_dissolved_status(text):
+        return False
+    return text == "ปกติ" or (
+        text.startswith("ปกติ") and not text.startswith("ไม่ปกติ")
+    )
+
+
 def filter_active_expense_rows(df: pd.DataFrame) -> pd.DataFrame:
     if df is None or df.empty:
         return df
     status_col = find_matching_column(df, ["สถานะ ปณอ.", "สถานะปณอ", "สถานะ"])
     if not status_col or status_col not in df.columns:
         return df
-    closed_mask = df[status_col].map(_is_closed_or_dissolved_status)
-    return df[~closed_mask]
+    normal_mask = df[status_col].map(_is_normal_status)
+    return df[normal_mask]
 
 
 def _normalize_period_unit(unit_text: str) -> str:
@@ -495,10 +504,7 @@ def count_office_status(df: pd.DataFrame) -> tuple[int, int]:
             closed_or_dissolved_count += 1
             continue
 
-        is_normal = text == "ปกติ" or (
-            text.startswith("ปกติ") and not text.startswith("ไม่ปกติ")
-        )
-        if is_normal:
+        if _is_normal_status(text):
             normal_count += 1
 
     return normal_count, closed_or_dissolved_count
@@ -790,7 +796,7 @@ def render_summary_cards(df: pd.DataFrame) -> None:
     )
     cards_html.append(
         '<div class="pastel-card pastel-total">'
-        '<div class="pastel-label" title="ค่าใช้จ่ายทั้งหมด (ไม่รวมสถานะปิด/ยุบ)">ค่าใช้จ่ายทั้งหมด</div>'
+        '<div class="pastel-label" title="ค่าใช้จ่ายทั้งหมด (เฉพาะสถานะปกติ)">ค่าใช้จ่ายทั้งหมด</div>'
         f'<div class="pastel-value" title="{escape(total_formatted)} บาท">{escape(total_formatted)}'
         '<span class="pastel-unit">บาท</span></div>'
         "</div>"
@@ -1024,12 +1030,12 @@ def render_dashboard_page(
             active_scoped_df, code_col, lookup_df, province_name
         )
         label_col = "ที่ทำการ"
-        rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name} (ไม่รวมสถานะปิด/ยุบ)"
+        rank_title = f"อันดับรวมทั้งหมดแต่ละที่ทำการในจังหวัด{province_name} (เฉพาะสถานะปกติ)"
         top_n_for_cards: int | None = 7
     else:
         summary_df = build_province_summary(active_scoped_df, code_col)
         label_col = "จังหวัด"
-        rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด (ไม่รวมสถานะปิด/ยุบ)"
+        rank_title = "อันดับรวมทั้งหมดแต่ละจังหวัด (เฉพาะสถานะปกติ)"
         top_n_for_cards = None
 
     if summary_df.empty:
@@ -1083,11 +1089,11 @@ def render_dashboard_page(
         st.dataframe(styled_table, use_container_width=True, hide_index=True, height=360)
 
     if is_province_scope:
-        st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col} | ยอดรวมไม่นับแถวที่ปิดชั่วคราว/ยุบ")
+        st.caption(f"ผู้ใช้งาน: {user} | สังกัดจังหวัด{province_name} | อ้างอิงคอลัมน์ {code_col} | ยอดรวมนับเฉพาะสถานะปกติ")
     else:
         st.caption(
             f"ผู้ใช้งาน: {user} | แบ่งกลุ่มจังหวัดตามเลข 2 ตัวหน้าของ {code_col} "
-            "38=บึงกาฬ 39=หนองบัวลำภู 40=ขอนแก่น 41=อุดรธานี 42=เลย 43=หนองคาย 44=มหาสารคาม 46=กาฬสินธุ์ | ยอดรวมไม่นับแถวที่ปิดชั่วคราว/ยุบ"
+            "38=บึงกาฬ 39=หนองบัวลำภู 40=ขอนแก่น 41=อุดรธานี 42=เลย 43=หนองคาย 44=มหาสารคาม 46=กาฬสินธุ์ | ยอดรวมนับเฉพาะสถานะปกติ"
         )
 
 
