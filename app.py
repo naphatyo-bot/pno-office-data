@@ -595,17 +595,16 @@ def inject_styles(compact_table: bool) -> None:
         ".office-hero-code { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 0.92rem; font-weight: 700; color: #9f1239; background: rgba(255, 255, 255, 0.95); border: 1.5px solid #e58eb0; }"
         "div[data-testid='stButton'] > button[kind='secondary'] { border-radius: 11px !important; border: 1.8px solid #c48ee8 !important; background: linear-gradient(135deg, #efe2ff 0%, #ffdbe8 100%) !important; color: #5b21b6 !important; font-weight: 600 !important; min-height: 34px !important; padding: 0.25rem 0.7rem !important; font-size: 0.84rem !important; white-space: nowrap !important; }"
         ".logout-slot-marker { display: none; }"
-        ".summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; width: 100%; }"
-        ".status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; width: 100%; }"
-        ".pastel-card { border-radius: 11px; padding: 10px 14px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 0; width: 100%; min-width: 0; box-sizing: border-box; }"
+        ".summary-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; width: 100%; }"
+        ".pastel-card { border-radius: 11px; padding: 9px 11px; border: 1.5px solid rgba(15, 23, 42, 0.09); margin-bottom: 0; width: 100%; min-width: 0; box-sizing: border-box; }"
         ".pastel-blue { background: linear-gradient(135deg, #e8f3ff 0%, #f5f9ff 100%); border-color: #b7d7fa; border-left: 4px solid #60a5fa; }"
         ".pastel-mint { background: linear-gradient(135deg, #e6f7ef 0%, #f4fbf8 100%); border-color: #aee3cb; border-left: 4px solid #34d399; }"
         ".pastel-peach { background: linear-gradient(135deg, #fff0e5 0%, #fff8f4 100%); border-color: #f3ccb0; border-left: 4px solid #fb923c; }"
         ".pastel-lavender { background: linear-gradient(135deg, #f1ebff 0%, #f8f6ff 100%); border-color: #d3c2fa; border-left: 4px solid #a78bfa; }"
         ".pastel-rose { background: linear-gradient(135deg, #ffe8ee 0%, #fff6f8 100%); border-color: #f4b8c8; border-left: 4px solid #fb7185; }"
-        ".pastel-label { font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
-        ".pastel-value { font-size: 1.24rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }"
-        ".pastel-unit { font-size: 0.82rem; font-weight: 600; color: #475569; }"
+        ".pastel-label { font-size: 0.72rem; font-weight: 500; color: #334155; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+        ".pastel-value { font-size: 1.05rem; font-weight: 700; color: #0f172a; line-height: 1.2; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+        ".pastel-unit { font-size: 0.74rem; font-weight: 600; color: #475569; }"
         ".dash-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; width: 100%; }"
         ".bar-panel { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; }"
         ".chart-header { padding: 8px 14px; font-size: 0.92rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid rgba(15, 23, 42, 0.08); width: 100%; box-sizing: border-box; }"
@@ -624,6 +623,9 @@ def inject_styles(compact_table: bool) -> None:
         ".login-box-marker { display: none; }"
         "div[data-testid='stForm']:has(.login-box-marker) { position: relative; background: linear-gradient(135deg, #ffe9ec 0%, #e8f3ff 52%, #e6f8ef 100%) !important; border: 2px solid #93c5fd !important; border-radius: 20px !important; padding: 22px 24px 20px 24px !important; margin-top: 2.5rem !important; }"
         ".login-title { font-size: 1.48rem; font-weight: 700; margin: 2px 0 16px 0; text-align: center; color: #1d4ed8; }"
+        "@media (max-width: 1200px) {"
+        "  .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }"
+        "}"
         "@media (min-width: 769px) {"
         "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stHorizontalBlock'] { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.45rem !important; width: 100% !important; }"
         "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) [data-testid='stColumn']:first-child { flex: 0 0 auto !important; width: auto !important; display: flex !important; align-items: center !important; gap: 10px !important; }"
@@ -640,7 +642,6 @@ def inject_styles(compact_table: bool) -> None:
         "@media (max-width: 768px) {"
         "  .block-container { padding-top: 2.95rem !important; padding-left: 0.65rem !important; padding-right: 0.65rem !important; }"
         "  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }"
-        "  .status-grid { grid-template-columns: minmax(0, 1fr); }"
         "  .dash-grid-2 { grid-template-columns: minmax(0, 1fr); }"
         "  .bar-row { grid-template-columns: 92px minmax(0, 1fr) 72px; }"
         "  div[data-testid='stVerticalBlock']:has(> div [data-testid='stMarkdown'] .admin-header-marker) { padding-top: 12px !important; padding-right: 12px !important; }"
@@ -675,27 +676,27 @@ def render_summary_cards(df: pd.DataFrame) -> None:
         formatted = f"{total:,.0f}" if total.is_integer() else f"{total:,.2f}"
         cards_html.append(
             f'<div class="pastel-card {theme}">'
-            f'<div class="pastel-label">{escape(label)}</div>'
+            f'<div class="pastel-label" title="{escape(label)}">{escape(label)}</div>'
             f'<div class="pastel-value">{escape(formatted)}'
             f'<span class="pastel-unit">{escape(unit)}</span></div>'
             f"</div>"
         )
-    cards_html.append("</div>")
 
     normal_count, closed_or_dissolved_count = count_office_status(df)
-    status_html = (
-        '<div class="status-grid">'
+    cards_html.append(
         '<div class="pastel-card pastel-mint">'
-        '<div class="pastel-label">สถานะ ปกติ</div>'
+        '<div class="pastel-label" title="สถานะ ปกติ">สถานะ ปกติ</div>'
         f'<div class="pastel-value">{normal_count:,}<span class="pastel-unit">รายการ</span></div>'
         "</div>"
+    )
+    cards_html.append(
         '<div class="pastel-card pastel-rose">'
-        '<div class="pastel-label">ปิดชั่วคราว / ยุบ</div>'
+        '<div class="pastel-label" title="ปิดชั่วคราว / ยุบ">ปิดชั่วคราว / ยุบ</div>'
         f'<div class="pastel-value">{closed_or_dissolved_count:,}<span class="pastel-unit">รายการ</span></div>'
         "</div>"
-        "</div>"
     )
-    st.markdown("".join(cards_html) + status_html, unsafe_allow_html=True)
+    cards_html.append("</div>")
+    st.markdown("".join(cards_html), unsafe_allow_html=True)
 
 
 def _build_bar_panel_html(
