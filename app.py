@@ -394,6 +394,66 @@ def find_matching_column(df: pd.DataFrame, keywords: list[str]) -> str | None:
     return None
 
 
+def _normalize_period_unit(unit_text: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(unit_text).strip())
+    if not cleaned:
+        return ""
+    m = re.match(r"^(\d+)\s*วัน$", cleaned)
+    if m:
+        return f"{m.group(1)} วัน"
+    return cleaned
+
+
+def _split_amount_and_unit(raw_val: object) -> tuple[str, str]:
+    text = str(raw_val).strip()
+    if not text:
+        return "", ""
+    m = re.match(r"^\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?)\s*/\s*(.+?)\s*$", text)
+    if m:
+        return m.group(1).strip(), _normalize_period_unit(m.group(2))
+    return text, ""
+
+
+def format_display_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty:
+        return df
+
+    display_df = df.copy()
+    target_cols = [
+        col
+        for col in display_df.columns
+        if _simplify_col_name(re.sub(r"_\d+$", "", str(col))) == "ค่าผชนำจ่าย"
+    ]
+    if not target_cols:
+        matched = find_matching_column(display_df, ["ค่า ผช.นำจ่าย", "ผช.นำจ่าย"])
+        if matched:
+            target_cols = [matched]
+
+    rename_map: dict[str, str] = {}
+    for col in target_cols:
+        units: list[str] = []
+        new_vals: list[str] = []
+        for val in display_df[col]:
+            amount, unit = _split_amount_and_unit(val)
+            new_vals.append(amount)
+            if unit:
+                units.append(unit)
+        display_df[col] = new_vals
+
+        if units:
+            common_unit = pd.Series(units).mode().iloc[0]
+            base_header = re.sub(r"_\d+$", "", str(col)).strip()
+            suffix = f"_{col.rsplit('_', 1)[1]}" if re.search(r"_\d+$", str(col)) else ""
+            candidate_name = f"{base_header} {common_unit}{suffix}"
+            if candidate_name not in display_df.columns or candidate_name == col:
+                rename_map[col] = candidate_name
+
+    if rename_map:
+        display_df = display_df.rename(columns=rename_map)
+
+    return display_df
+
+
 def count_office_status(df: pd.DataFrame) -> tuple[int, int]:
     if df is None or df.empty:
         return 0, 0
@@ -1291,14 +1351,15 @@ def main() -> None:
 
             render_summary_cards(view_df)
 
+            display_df = format_display_dataframe(view_df)
             col_config = {
                 col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
-                for col in view_df.columns
+                for col in display_df.columns
             }
-            compact_height = min(580, max(190, (len(view_df) + 1) * 38 + 24))
+            compact_height = min(580, max(190, (len(display_df) + 1) * 38 + 24))
             try:
                 st.dataframe(
-                    view_df,
+                    display_df,
                     width="stretch",
                     hide_index=True,
                     column_config=col_config,
@@ -1306,7 +1367,7 @@ def main() -> None:
                 )
             except TypeError:
                 st.dataframe(
-                    view_df,
+                    display_df,
                     use_container_width=True,
                     hide_index=True,
                     column_config=col_config,
@@ -1316,13 +1377,14 @@ def main() -> None:
 
     render_summary_cards(view_df)
 
+    display_df = format_display_dataframe(view_df)
     col_config = {
         col: st.column_config.TextColumn(col, width="small" if st.session_state["compact_table"] else "medium")
-        for col in view_df.columns
+        for col in display_df.columns
     }
     try:
         st.dataframe(
-            view_df,
+            display_df,
             width="stretch",
             hide_index=True,
             column_config=col_config,
@@ -1330,7 +1392,7 @@ def main() -> None:
         )
     except TypeError:
         st.dataframe(
-            view_df,
+            display_df,
             use_container_width=True,
             hide_index=True,
             column_config=col_config,
